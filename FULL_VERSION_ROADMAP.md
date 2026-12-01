@@ -28,6 +28,19 @@
 - Crash and restart recovery; atomic, versioned saves with corrupt-file fallback and restore; secret scrubbing; export.
 - Policy check, approvals, audit log, in-app updates from published GitHub Releases.
 
+## Planned: ECC in the Command Center (the owner, Dec 1, 2026: "Add that to the road map")
+ECC (github.com/affaan-m/ECC, MIT; agents, skills, hooks and the AgentShield scanner for Claude Code) used where it helps,
+never installed whole:
+- [ ] ECC's agent roles as ready-made team members: planner, architect, code reviewer, build fixer, security reviewer.
+  Each one is a role you add to the team and can turn off, with ECC's MIT notice kept in the app's licences.
+- [ ] ECC's skills picked one at a time (test-first work, security checklist, code review) as task templates the team uses,
+  each checked against the owner's rules first: commits only as Dragongamer9 with no AI lines, the owner picks versions,
+  settings never change by themselves, no merges or releases without his approval.
+- [ ] AgentShield-style checks: before a task runs, the team's prompts, permissions, hooks and MCP settings are scanned
+  for leaked secrets and risky setups, with what it found shown to the owner.
+- Left out: ECC Pro (paid), its sponsors' services, commands that send code to another company's AI without asking
+  (like /astra-review), and hooks that would run on every action.
+
 ## Not yet
 - FreeBuff can't be driven automatically (no non-interactive mode found), so its work is hands-on in a terminal.
 - No GitHub PR/CI tracking; approved merges/releases/deploys are recorded, not executed.
