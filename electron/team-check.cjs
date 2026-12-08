@@ -14,8 +14,8 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const perms = require('./permissions.cjs');
 
-const CLI = ['anthropic', 'openai', 'google', 'xai', 'mistral', 'qwen'];
-const NAME = { anthropic: 'Claude', openai: 'ChatGPT', google: 'Gemini', xai: 'Grok', mistral: 'Mistral', qwen: 'Qwen', perplexity: 'Perplexity', deepseek: 'DeepSeek', ollama: 'Local AI', venice: 'Venice', civitai: 'Civitai', gpu: 'Your GPU server', hearth: 'Hearth devices', free: 'Free AI' };
+const CLI = ['anthropic', 'openai', 'google', 'xai', 'mistral', 'qwen', 'cursor'];
+const NAME = { anthropic: 'Claude', openai: 'ChatGPT', google: 'Gemini', xai: 'Grok', mistral: 'Mistral', qwen: 'Qwen', cursor: 'Cursor', lovable: 'Lovable', replit: 'Replit', perplexity: 'Perplexity', deepseek: 'DeepSeek', ollama: 'Local AI', venice: 'Venice', civitai: 'Civitai', gpu: 'Your GPU server', hearth: 'Hearth devices', free: 'Free AI' };
 const PUSH_CHAT = 'Only the chat\'s own hearth/ branch, and only in a chat with a repo (main, the base branch and tags are refused)';
 
 // One row per AI. cli: { installed, path, version, tool }, api: connected by key/URL,
@@ -29,6 +29,7 @@ function capabilities({ id, method = 'cli', cli = {}, apiReady = false, agy = nu
     row.files = 'No (text only)';
     if (id === 'perplexity') row.web = 'Yes: Sonar searches the web itself';
     if (['venice', 'gpu', 'hearth'].includes(id)) row.images = 'Makes pictures';
+    if (id === 'lovable' || id === 'replit') { row.connection = 'Web sign-in'; row.tool = apiReady ? 'web sign-in bridge on' : 'web sign-in bridge off'; }
     if (id === 'civitai') { row.images = 'Makes pictures only'; row.files = 'No'; }
     return row;
   }
@@ -52,6 +53,8 @@ function capabilities({ id, method = 'cli', cli = {}, apiReady = false, agy = nu
     Object.assign(row, { files: 'Reads; edits with Run & build', commands: 'With Run & build: any command (Grok Build has only --always-approve, no narrower headless mode); otherwise none', web: 'Grok\'s own tools (the app can\'t check them)', images: 'Can\'t view pictures here' });
   } else if (id === 'mistral') {
     Object.assign(row, { files: 'Reads its folder and the folders you granted; edits with Run & build', commands: 'Read-only commands, and your quick checks with Run & build (the app\'s hearth-build agent profile)', web: 'Web search only when Vibe finds a Mistral API key (from vibe --setup or MISTRAL_API_KEY); the app can\'t check the keyring', images: 'Can\'t view pictures here', notes: ['Never runs with --auto-approve, also with Full access.'] });
+  } else if (id === 'cursor') {
+    Object.assign(row, { files: 'Reads (ask mode); edits with Run & build', commands: 'With Run & build: any command in its folder (Cursor\'s headless mode has only --force, nothing narrower); otherwise none', web: 'Cursor\'s own tools (the app can\'t check them)', images: 'Can\'t view pictures here' });
   } else if (id === 'qwen') {
     Object.assign(row, { files: 'Reads; edits with Run & build', commands: full ? 'With Run & build: any command (yolo, your Full access is on)' : 'Edits only; commands are asked, so refused', web: 'Qwen Code\'s own tools', images: 'Looks at pictures (@path)' });
   }

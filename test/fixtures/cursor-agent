@@ -1,0 +1,15 @@
+#!/bin/sh
+# Fake Cursor CLI (cursor-agent) for tests: echoes its arguments back as the answer.
+if [ "$1" = "status" ]; then
+  if [ -n "${FAKE_CURSOR_SIGNED_IN:-}" ]; then echo "Logged in as owner@example.com"; else echo "Not logged in"; fi
+  exit 0
+fi
+if [ "$1" = "logout" ]; then echo "Logged out"; exit 0; fi
+if [ -n "${FAKE_CURSOR_FAIL:-}" ]; then echo "Error: Authentication required. Run cursor-agent login." >&2; exit 1; fi
+sid="cursor-chat-0001"; prev=""
+for a in "$@"; do
+  case "$prev" in --resume) sid="$a";; esac
+  prev="$a"
+done
+args=$(printf '%s' "$*" | tr '"\n' "' ")
+printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":5,"duration_api_ms":5,"result":"ARGS %s","session_id":"%s"}\n' "$args" "$sid"

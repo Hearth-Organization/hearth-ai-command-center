@@ -8,6 +8,7 @@
 //   - npm packages always install to your own prefix (~/.local), so they never
 //     need root. Programs land in ~/.local/bin.
 //   - uv (for Mistral Vibe): Astral's official installer, into ~/.local/bin. No password.
+//   - Cursor CLI: Cursor's official installer (cursor.com/install), into ~/.local/bin. No password.
 //   - Ollama: its official installer needs administrator rights. It asks for your
 //     computer password in the terminal itself; this app never sees, asks for,
 //     stores or passes it.
@@ -20,6 +21,7 @@ const MIN_NODE_MAJOR = 20;
 const NODE_DIST = 'https://nodejs.org/dist';
 const UV_INSTALLER = 'https://astral.sh/uv/install.sh';
 const OLLAMA_INSTALLER = 'https://ollama.com/install.sh';
+const CURSOR_INSTALLER = 'https://cursor.com/install';
 
 const NPM_PACKAGE = {
   anthropic: '@anthropic-ai/claude-code',
@@ -30,9 +32,9 @@ const NPM_PACKAGE = {
   freebuff: 'freebuff',
 };
 const UV_TOOL = { mistral: 'mistral-vibe' };
-const LABEL = { anthropic: 'Claude Code', openai: 'Codex CLI', google: 'Gemini CLI', xai: 'Grok Build CLI', qwen: 'Qwen Code', freebuff: 'FreeBuff', mistral: 'Mistral Vibe', ollama: 'Ollama' };
+const LABEL = { anthropic: 'Claude Code', openai: 'Codex CLI', google: 'Gemini CLI', xai: 'Grok Build CLI', qwen: 'Qwen Code', freebuff: 'FreeBuff', mistral: 'Mistral Vibe', cursor: 'Cursor CLI', ollama: 'Ollama' };
 // Install order for "Install all": CLI tools first, Ollama (password) last.
-const ORDER = ['anthropic', 'openai', 'google', 'xai', 'qwen', 'freebuff', 'mistral', 'ollama'];
+const ORDER = ['anthropic', 'openai', 'google', 'xai', 'qwen', 'freebuff', 'mistral', 'cursor', 'ollama'];
 
 const canInstall = (agent) => ORDER.includes(agent);
 
@@ -153,6 +155,10 @@ async function prepare({ agents, dirs, versionOf, fetchImpl, arch }) {
     }
     steps.push('uvtool', 'mistral', UV_TOOL.mistral, LABEL.mistral);
     plan.push(LABEL.mistral);
+  }
+  if (want.includes('cursor')) {
+    steps.push('cursor');
+    plan.push(LABEL.cursor);
   }
   if (want.includes('ollama')) {
     steps.push('ollama');
@@ -281,6 +287,19 @@ while [ $# -gt 0 ]; do
         done_fail "$label" "$agent"
       fi
       ;;
+    cursor)
+      mark cursor running
+      say "Cursor CLI: Cursor's official installer ($CURSOR_URL), into your own folder (no password)"
+      if ! command -v bash >/dev/null 2>&1; then
+        echo "Cursor's installer needs bash, which isn't installed."
+        done_fail "Cursor CLI" cursor
+      elif fetch "$CURSOR_URL" "$TMP/cursor-install.sh" && bash "$TMP/cursor-install.sh"; then
+        done_ok "Cursor CLI" cursor
+        echo "Next: press Sign in on Cursor in Hearth AI (it runs cursor-agent login)."
+      else
+        done_fail "Cursor CLI" cursor
+      fi
+      ;;
     ollama)
       mark ollama running
       say "Ollama: its official installer ($OLLAMA_URL)"
@@ -319,7 +338,7 @@ else
 fi
 if [ -t 0 ]; then printf 'Press Enter to close... '; read _ || true; fi
 exit $code
-`.replace('set -f\n', `set -f\nUV_URL='${UV_INSTALLER}'\nOLLAMA_URL='${OLLAMA_INSTALLER}'\n`);
+`.replace('set -f\n', `set -f\nUV_URL='${UV_INSTALLER}'\nOLLAMA_URL='${OLLAMA_INSTALLER}'\nCURSOR_URL='${CURSOR_INSTALLER}'\n`);
 
 function writeScript(file = path.join(appDir(), 'installer.sh')) {
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
@@ -344,7 +363,7 @@ function markQueued(agents) {
 }
 
 module.exports = {
-  MIN_NODE_MAJOR, NODE_DIST, UV_INSTALLER, OLLAMA_INSTALLER, NPM_PACKAGE, UV_TOOL, LABEL, ORDER, SCRIPT,
+  MIN_NODE_MAJOR, NODE_DIST, UV_INSTALLER, OLLAMA_INSTALLER, CURSOR_INSTALLER, NPM_PACKAGE, UV_TOOL, LABEL, ORDER, SCRIPT,
   canInstall, appDir, nodeDir, nodeBin, userPrefix, statusDir, nodeArch, parseNodeVersion, nodeUsable,
   pickLts, nodeTarball, parseShasums, resolveNode, detectNode, prepare, writeScript, readRun, markQueued,
 };

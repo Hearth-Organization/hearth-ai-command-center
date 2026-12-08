@@ -1,4 +1,4 @@
-// The web sign-in bridge (3.1): Perplexity, DeepSeek, Venice and FreeBuff used through the owner's own signed-in website, for
+// The web sign-in bridge (3.1): Perplexity, DeepSeek, Venice, FreeBuff, Lovable and Replit used through the owner's own signed-in website, for
 // AIs that have no official way for another app to use an account (only paid API keys). Off for each one until the
 // owner turns it on in Settings › Accounts (it's against those sites' terms; his account could be suspended).
 //
@@ -20,6 +20,10 @@ const SITES = Object.freeze({
   deepseek: { name: 'DeepSeek', url: 'https://chat.deepseek.com/', answer: ['.ds-markdown', '[class*="markdown"]'], signIn: /sign_in|login|signin/i },
   venice: { name: 'Venice', url: 'https://venice.ai/chat', answer: ['[class*="markdown"]', '.prose', 'article'], signIn: /sign-in|login|signin|auth/i },
   freebuff: { name: 'FreeBuff', url: 'https://freebuff.com/', answer: ['[class*="markdown"]', '.prose', 'article'], signIn: /sign-in|login|signin|auth/i },
+  // App builders: the question goes into the "what do you want to build" box on their home page, so a new project
+  // may be started on his account; only the chat's text answer comes back.
+  lovable: { name: 'Lovable', url: 'https://lovable.dev/', answer: ['[class*="markdown"]', '.prose', '[data-message-role="assistant"]', 'article'], signIn: /login|signin|sign-in|signup|auth/i },
+  replit: { name: 'Replit', url: 'https://replit.com/', answer: ['[class*="markdown"]', '.prose', '[data-cy*="agent"]', 'article'], signIn: /login|signin|sign-in|signup|auth/i },
 });
 const IDS = Object.keys(SITES);
 

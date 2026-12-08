@@ -106,6 +106,9 @@ export const CAPS = {
   deepseek: { edits: false, commands: false, web: false, imageIn: false, imageOut: false, sizes: null },
   ollama: { edits: false, commands: false, web: false, imageIn: false, imageOut: false, sizes: null },
   freebuff: { edits: true, commands: true, web: 'unknown', imageIn: 'unknown', imageOut: 'unknown', sizes: null },
+  cursor: { edits: true, commands: true, web: 'unknown', imageIn: false, imageOut: 'unknown', sizes: null, note: 'The app passes no images to the Cursor CLI.' },
+  lovable: { edits: false, commands: false, web: 'unknown', imageIn: false, imageOut: false, sizes: null, note: 'Web sign-in bridge: text only.' },
+  replit: { edits: false, commands: false, web: 'unknown', imageIn: false, imageOut: false, sizes: null, note: 'Web sign-in bridge: text only.' },
 };
 // Recorded outcomes refine it: an image the AI attached from its own assets folder means
 // image output works; the last successful run is its last good test.

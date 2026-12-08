@@ -32,7 +32,7 @@ const WEB_FLOW = { name: 'GitHub', email: 'noreply@github.com' };
 const gitEnv = (id) => (id ? { GIT_AUTHOR_NAME: id.name, GIT_AUTHOR_EMAIL: id.email, GIT_COMMITTER_NAME: id.name, GIT_COMMITTER_EMAIL: id.email } : {});
 
 // AI attribution trailers and lines, in any case.
-const TRAILER_RE = /^\s*(co-authored-by:|claude-session:|generated-by:|ai-assisted-by:|assisted-by:\s*(claude|chatgpt|codex|gemini|grok|copilot|mistral|qwen)|\W{0,3}\s*generated (with|by) (\[?claude|claude code|codex|chatgpt|gemini|grok|copilot|mistral|qwen|an ai|ai\b))/i;
+const TRAILER_RE = /^\s*(co-authored-by:|claude-session:|generated-by:|ai-assisted-by:|assisted-by:\s*(claude|chatgpt|codex|gemini|grok|copilot|mistral|qwen|cursor)|\W{0,3}\s*generated (with|by) (\[?claude|claude code|codex|chatgpt|gemini|grok|copilot|mistral|qwen|an ai|ai\b))/i;
 function stripTrailers(msg) {
   const out = String(msg || '').split('\n').filter((l) => !TRAILER_RE.test(l)).join('\n');
   return `${out.replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '')}\n`;
@@ -48,7 +48,7 @@ f="$1"
 # Only for commits made by the app or an AI it runs; the owner's own commits are left alone.
 [ "$HEARTH_AI_APP" = "1" ] || exit 0
 [ -f "$f" ] || exit 0
-grep -v -i -E '^[[:space:]]*(co-authored-by:|claude-session:|generated-by:|ai-assisted-by:|assisted-by:[[:space:]]*(claude|chatgpt|codex|gemini|grok|copilot|mistral|qwen)|[^[:alnum:]]{0,6}[[:space:]]*generated (with|by) (\\[?claude|claude code|codex|chatgpt|gemini|grok|copilot|mistral|qwen|an ai|ai([^[:alnum:]]|$)))' "$f" > "$f.hearth" || true
+grep -v -i -E '^[[:space:]]*(co-authored-by:|claude-session:|generated-by:|ai-assisted-by:|assisted-by:[[:space:]]*(claude|chatgpt|codex|gemini|grok|copilot|mistral|qwen|cursor)|[^[:alnum:]]{0,6}[[:space:]]*generated (with|by) (\\[?claude|claude code|codex|chatgpt|gemini|grok|copilot|mistral|qwen|an ai|ai([^[:alnum:]]|$)))' "$f" > "$f.hearth" || true
 mv "$f.hearth" "$f"
 exit 0
 `;

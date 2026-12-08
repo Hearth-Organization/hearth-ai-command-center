@@ -18,6 +18,9 @@ export const CORES = {
   venice: { shape: 'eye', rgb: '255,90,79', talk: 'tWiden .9s ease-in-out' },
   civitai: { shape: 'spiral', rgb: '74,163,255', talk: 'tVortex .9s linear' },
   freebuff: { shape: 'cube', rgb: '255,214,64', talk: 'tFlip 1.3s ease-in-out' },
+  cursor: { shape: 'tri', rgb: '236,236,236', talk: 'tSnap 1.1s steps(4)' },
+  lovable: { shape: 'orbit', rgb: '255,95,162', talk: 'tWobble .5s ease-in-out' },
+  replit: { shape: 'grid', rgb: '242,98,7', talk: 'tBounce .6s ease-in-out' },
   gpu: { shape: 'wire', rgb: '232,214,110', talk: 'tHum .18s ease-in-out' },
   comfy: { shape: 'grid', rgb: '255,95,210', talk: 'tPixel .5s steps(3)' },
   voice: { shape: 'wave', rgb: '255,154,168', talk: 'tWobble .5s ease-in-out' },
@@ -29,11 +32,11 @@ const FALLBACK = { shape: 'stack', rgb: '201,163,114', talk: 'tPing .9s ease-in-
 export const coreOf = (id) => CORES[id] || FALLBACK;
 
 // The AIs on the Live screen (the helpers comfy, voice and listen are added by main.js).
-export const LIVE_AIS = ['anthropic', 'openai', 'google', 'free', 'xai', 'mistral', 'perplexity', 'deepseek', 'qwen', 'freebuff', 'venice', 'civitai', 'gpu', 'hearth', 'ollama'];
+export const LIVE_AIS = ['anthropic', 'openai', 'google', 'free', 'xai', 'mistral', 'perplexity', 'deepseek', 'qwen', 'cursor', 'freebuff', 'lovable', 'replit', 'venice', 'civitai', 'gpu', 'hearth', 'ollama'];
 
 // Where each one lives on the Live screen.
 export const GROUPS = [
-  ['cloud', 'In the cloud', ['anthropic', 'openai', 'google', 'free', 'xai', 'mistral', 'perplexity', 'deepseek', 'qwen', 'freebuff', 'venice', 'civitai']],
+  ['cloud', 'In the cloud', ['anthropic', 'openai', 'google', 'free', 'xai', 'mistral', 'perplexity', 'deepseek', 'qwen', 'cursor', 'freebuff', 'lovable', 'replit', 'venice', 'civitai']],
   ['pc', 'Your PCs at home', ['gpu', 'comfy', 'voice', 'listen', 'hearth']],
   ['here', 'This computer', ['ollama']],
 ];

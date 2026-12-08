@@ -15,6 +15,9 @@ const WEB = Object.freeze({
   copilot: 'https://copilot.microsoft.com/',
   meta: 'https://www.meta.ai/',
   freebuff: 'https://freebuff.com/',
+  cursor: 'https://cursor.com/agents',
+  lovable: 'https://lovable.dev/',
+  replit: 'https://replit.com/',
 });
 
 // Official account / key pages (opened in your browser for sign-in and API keys).
@@ -30,6 +33,9 @@ const SIGNIN = Object.freeze({
   copilot: 'https://copilot.microsoft.com/',
   meta: 'https://www.meta.ai/',
   freebuff: 'https://freebuff.com/',
+  cursor: 'https://cursor.com/dashboard',
+  lovable: 'https://lovable.dev/login',
+  replit: 'https://replit.com/login',
 });
 
 // Official export pages (where you request your data download).
@@ -42,7 +48,7 @@ const EXPORT = Object.freeze({
   copilot: 'https://account.microsoft.com/privacy',
 });
 
-const NAMES = { anthropic: 'Claude', openai: 'ChatGPT', google: 'Gemini', xai: 'Grok', mistral: 'Le Chat', qwen: 'Qwen Chat', perplexity: 'Perplexity', deepseek: 'DeepSeek', copilot: 'Copilot', meta: 'Meta AI', freebuff: 'FreeBuff' };
+const NAMES = { anthropic: 'Claude', openai: 'ChatGPT', google: 'Gemini', xai: 'Grok', mistral: 'Le Chat', qwen: 'Qwen Chat', perplexity: 'Perplexity', deepseek: 'DeepSeek', copilot: 'Copilot', meta: 'Meta AI', freebuff: 'FreeBuff', cursor: 'Cursor', lovable: 'Lovable', replit: 'Replit' };
 
 // Conversation links built from validated ids only.
 function conversationUrl(provider, id) {

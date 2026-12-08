@@ -38,8 +38,10 @@ import { defaultsFrom, prefsFor, prefsOf, samePrefs, applyPrefs, rememberPrefs }
 import { FIND_FIELDS, searchFields, stepIndex, replaceAllFields, snippet, cardMatches, matchedIn } from './app/card-find.mjs';
 
 const api = window.hearth || null;
-const TEAM_IDS = ['anthropic', 'openai', 'google', 'xai', 'mistral', 'qwen', 'perplexity', 'deepseek', 'ollama', ...TEAMMATE_IDS, 'freebuff'];
-const MONO = { free: ['Fr', '#3f8a5a'], hearth: ['H', '#c8743a'], anthropic: ['C', '#c96b3c'], openai: ['G', '#3f8f6f'], google: ['Ge', '#4b6fd0'], xai: ['X', '#5d636b'], mistral: ['M', '#6b5bd2'], qwen: ['Q', '#7a5cc9'], perplexity: ['P', '#1f8a99'], deepseek: ['D', '#3d56c9'], ollama: ['L', '#6d746e'], freebuff: ['F', '#8a7bc6'], venice: ['V', '#c2453b'], civitai: ['Ci', '#2f6fd6'], gpu: ['GP', '#6f7a3e'] };
+const TEAM_IDS = ['anthropic', 'openai', 'google', 'xai', 'mistral', 'qwen', 'cursor', 'perplexity', 'deepseek', 'ollama', ...TEAMMATE_IDS, 'freebuff', 'lovable', 'replit'];
+// Only through his own signed-in website (Settings › Accounts › Web sign-in bridge).
+const WEB_TEAM = ['lovable', 'replit'];
+const MONO = { free: ['Fr', '#3f8a5a'], hearth: ['H', '#c8743a'], anthropic: ['C', '#c96b3c'], openai: ['G', '#3f8f6f'], google: ['Ge', '#4b6fd0'], xai: ['X', '#5d636b'], mistral: ['M', '#6b5bd2'], qwen: ['Q', '#7a5cc9'], perplexity: ['P', '#1f8a99'], deepseek: ['D', '#3d56c9'], ollama: ['L', '#6d746e'], freebuff: ['F', '#8a7bc6'], cursor: ['Cu', '#3a3d44'], lovable: ['Lv', '#d6457f'], replit: ['R', '#d4560a'], venice: ['V', '#c2453b'], civitai: ['Ci', '#2f6fd6'], gpu: ['GP', '#6f7a3e'] };
 const QUICK = [
   ['gh', 'Fix a bug in a repo', 'There\'s a bug I want fixed: '],
   ['dl', 'Look at a sent log', 'Look at the log I attached (or the newest one in Dragongamer9/hearth-logs) and find the cause: '],
@@ -53,7 +55,7 @@ const IDLE = [[1, '1 hour'], [6, '6 hours'], [24, '1 day'], [72, '3 days'], [168
 const MAX_CHATS = [1, 2, 3, 4, 5, 6, 8, 10];
 const IMAGE_MAKERS = ['openai', 'google', 'xai', 'venice', 'civitai', 'gpu', 'hearth'];
 const VIDEO_MAKERS = ['openai', 'google'];
-const MODEL_PRESETS = { anthropic: ['opus', 'sonnet', 'haiku'], openai: ['gpt-5', 'gpt-5-codex', 'o4-mini'], google: ['gemini-2.5-pro', 'gemini-2.5-flash'], xai: ['grok-4', 'grok-code-fast-1'], mistral: ['mistral-large-latest', 'codestral-latest'], perplexity: ['sonar', 'sonar-pro', 'sonar-reasoning-pro'], deepseek: ['deepseek-chat', 'deepseek-reasoner'], qwen: [], ollama: [], venice: [], civitai: [], gpu: [] };
+const MODEL_PRESETS = { anthropic: ['opus', 'sonnet', 'haiku'], openai: ['gpt-5', 'gpt-5-codex', 'o4-mini'], google: ['gemini-2.5-pro', 'gemini-2.5-flash'], xai: ['grok-4', 'grok-code-fast-1'], mistral: ['mistral-large-latest', 'codestral-latest'], perplexity: ['sonar', 'sonar-pro', 'sonar-reasoning-pro'], deepseek: ['deepseek-chat', 'deepseek-reasoner'], qwen: [], cursor: [], ollama: [], venice: [], civitai: [], gpu: [] };
 const MEDIA_KEYS = [['google', 'Gemini API key', 'pictures (Gemini image model), Veo videos'], ['openai', 'OpenAI API key', 'pictures and edits (OpenAI Images), Sora videos; the same key as ChatGPT by API'], ['xai', 'xAI API key', 'Grok pictures'], ['mistral', 'Mistral API key', 'reading PDFs and scans (Mistral OCR)']];
 
 const S = {
@@ -97,7 +99,7 @@ function missingNote() {
   if (hidden === tools.join(',')) return '';
   return `<div class="cnote warn">${icon('flag', 'sm')}<span>Not installed on this PC: ${esc(tools.join(', '))}. Those checks run in GitHub Actions instead.</span><button class="mini" data-a="missing-hide" title="Hide until this list changes">Hide</button></div>`;
 }
-function method(a) { return AGENTS[a]?.kind === 'api' ? 'api' : S.settings.connection?.[a] === 'api' ? 'api' : 'cli'; }
+function method(a) { return AGENTS[a]?.kind === 'api' || AGENTS[a]?.kind === 'web' ? 'api' : S.settings.connection?.[a] === 'api' ? 'api' : 'cli'; }
 function ready(a) {
   // 3.1: answered through his own signed-in website (the web sign-in bridge), when he turned that on.
   if (S.settings.webBridge?.[a] === true) return true;
@@ -110,7 +112,7 @@ function ready(a) {
 const live = () => team().members.filter(ready);
 // Every teammate's true status: connected, needs a key, CLI missing, not signed in, or off.
 function statusOf(a) {
-  const kind = TEAMMATE_IDS.includes(a) ? 'teammate' : method(a) === 'api' ? 'api' : AGENTS[a]?.kind === 'local' ? 'local' : AGENTS[a]?.kind === 'manual' ? 'manual' : 'cli';
+  const kind = TEAMMATE_IDS.includes(a) ? 'teammate' : AGENTS[a]?.kind === 'web' ? 'web' : method(a) === 'api' ? 'api' : AGENTS[a]?.kind === 'local' ? 'local' : AGENTS[a]?.kind === 'manual' ? 'manual' : 'cli';
   const c = S.cli[a];
   return teammateStatus(a, { inTeam: team().members.includes(a), kind, installed: c ? c.installed : true, signedIn: c?.signedIn, ready: ready(a) });
 }
@@ -1862,9 +1864,9 @@ function section(k) {
     const M = S.mates;
     const c = M.conf || {};
     return `<h1>Accounts</h1>${keyringNote()}<div class="box"><h3>Your AI accounts</h3><p class="fine">Each AI signs in with your own account in its own official app. The Command Center never holds your passwords.</p>
-      ${TEAM_IDS.filter((a) => !TEAMMATE_IDS.includes(a)).map((a) => { const cl = S.cli[a] || {}; const isApi = method(a) === 'api'; const st = isApi ? (S.prov.keys?.[a] ? 'API key saved' : 'needs an API key') : !cl.installed ? 'not installed' : cl.signedIn === false ? 'not signed in' : cl.signedIn ? 'signed in' : 'installed'; return `<div class="srow">${mono(a)}<b>${esc(aiName(a))}</b><span class="d">${esc(AGENTS[a].tool)} · ${esc(st)}</span><span class="grow"></span>${isApi ? `<button class="mini" data-a="set-key" data-v="${a}">${S.prov.keys?.[a] ? 'Change key' : 'Add key'}</button>` : !cl.installed && a !== 'ollama' ? `<button class="mini" data-a="install" data-v="${a}">Install</button>` : cl.signedIn === false ? `<button class="mini" data-a="signin" data-v="${a}">Sign in</button>` : ''}<button class="mini" data-a="recheck" data-v="${a}">Re-check</button></div>`; }).join('')}</div>
+      ${TEAM_IDS.filter((a) => !TEAMMATE_IDS.includes(a) && !WEB_TEAM.includes(a)).map((a) => { const cl = S.cli[a] || {}; const isApi = method(a) === 'api'; const st = isApi ? (S.prov.keys?.[a] ? 'API key saved' : 'needs an API key') : !cl.installed ? 'not installed' : cl.signedIn === false ? 'not signed in' : cl.signedIn ? 'signed in' : 'installed'; return `<div class="srow">${mono(a)}<b>${esc(aiName(a))}</b><span class="d">${esc(AGENTS[a].tool)} · ${esc(st)}</span><span class="grow"></span>${isApi ? `<button class="mini" data-a="set-key" data-v="${a}">${S.prov.keys?.[a] ? 'Change key' : 'Add key'}</button>` : !cl.installed && a !== 'ollama' ? `<button class="mini" data-a="install" data-v="${a}">Install</button>` : cl.signedIn === false ? `<button class="mini" data-a="signin" data-v="${a}">Sign in</button>` : ''}<button class="mini" data-a="recheck" data-v="${a}">Re-check</button></div>`; }).join('')}</div>
       <div class="box"><h3>Web sign-in bridge</h3><p class="fine">For AIs with no official way to use your account from another app (only paid API keys): the Command Center asks them through their own website, signed in as you, in a hidden window that keeps your sign-in to itself. One question at a time, at a person's pace; text only (they can't read or change your files). <b>This is against these sites' terms and your account could be suspended.</b> Each one is off until you turn it on, and their websites can change and stop it working until the app is updated.</p>
-      ${[['perplexity', 'research with sources'], ['deepseek', 'reasoning and second opinions'], ['venice', 'uncensored chat, kept apart from the others'], ['freebuff', 'your free FreeBuff account, now in team chats']].map(([a, what]) => `<div class="srow">${mono(a)}<b>${esc(aiName(a))}</b><span class="d">${esc(what)} · ${S.settings.webBridge?.[a] ? 'using your web sign-in' : 'off'}</span><span class="grow"></span><button class="mini" data-a="bridge-show" data-v="${a}" title="Open its window to sign in, or watch it work">Open</button>${tog(S.settings.webBridge?.[a] === true, 'bridge-toggle', `data-v="${a}" aria-label="Use my ${esc(aiName(a))} web sign-in"`)}</div>`).join('')}
+      ${[['perplexity', 'research with sources'], ['deepseek', 'reasoning and second opinions'], ['venice', 'uncensored chat, kept apart from the others'], ['freebuff', 'your free FreeBuff account, now in team chats'], ['lovable', 'app and UI ideas from your Lovable account (it may start a project there)'], ['replit', 'app-building ideas from Replit Agent (it may start a project there)']].map(([a, what]) => `<div class="srow">${mono(a)}<b>${esc(aiName(a))}</b><span class="d">${esc(what)} · ${S.settings.webBridge?.[a] ? 'using your web sign-in' : 'off'}</span><span class="grow"></span><button class="mini" data-a="bridge-show" data-v="${a}" title="Open its window to sign in, or watch it work">Open</button>${tog(S.settings.webBridge?.[a] === true, 'bridge-toggle', `data-v="${a}" aria-label="Use my ${esc(aiName(a))} web sign-in"`)}</div>`).join('')}
       <div class="note sub">Sign in first: press Open, sign in on the site, close the window. While the bridge is on, it's used instead of that AI's API key.</div></div>
       <div class="box"><h3>FreeBuff on the web</h3><div class="srow">${mono('freebuff')}<b>FreeBuff</b><span class="d">opens freebuff.com in its own window here. Sign in there once with your FreeBuff account; it stays signed in. Your FreeBuff chats live in FreeBuff's cloud, so the ones from your phone are there too.</span><span class="grow"></span><button class="mini" data-a="open-freebuff">Open FreeBuff</button></div>
       <div class="note sub">FreeBuff has no official way for other apps to drive it yet. To have it in team chats, turn on its web sign-in bridge above. The Command Center never reads or copies your FreeBuff login; its windows are sandboxed and get nothing from this app.</div></div>
@@ -2011,7 +2013,7 @@ function section(k) {
 // ---- Settings › AI team › Test team ----
 function teamTestBox() {
   const T = S.teamTest;
-  const ids = team().members.filter((a) => ready(a) && method(a) !== 'api' && ['anthropic', 'openai', 'google', 'xai', 'mistral', 'qwen'].includes(a));
+  const ids = team().members.filter((a) => ready(a) && method(a) !== 'api' && ['anthropic', 'openai', 'google', 'xai', 'mistral', 'qwen', 'cursor'].includes(a));
   const res = (T?.results || []).map((r) => `<div class="tt"><div class="srow">${mono(r.agent)}<b>${esc(aiName(r.agent))}</b><span class="d">${r.via ? esc(r.via) : ''}${r.ms ? ` · ${Math.round(r.ms / 1000)} s` : ''}</span><span class="grow"></span><span class="chip ${r.steps.every((x) => x.pass) ? 'g' : 'b'}">${r.steps.filter((x) => x.pass).length}/${r.steps.length} passed</span></div>
     ${r.steps.map((x) => `<div class="srow sub step-${x.pass ? 'ok' : 'bad'}">${icon(x.pass ? 'check' : 'x', 'sm')}<b>${esc(x.label)}</b><span class="d">${x.pass ? 'pass' : 'fail'}${x.detail ? ` · ${esc(x.detail)}` : ''}${x.verified && !/checked by the app/.test(x.detail || '') ? ' · checked by the app' : ''}</span></div>`).join('')}</div>`).join('');
   return `<div class="box" id="team-test"><h3>${icon('check', 'sm')}Test team</h3><p class="fine">Every connected teammate runs the same safe test in a temporary scratch folder: read a file, search the web, run node --check on a file it makes, then delete that file. Nothing is pushed, no pictures are made, and your settings are checked afterwards.</p>
@@ -3159,7 +3161,7 @@ async function collRemove(ids) {
 
 // ---------- boot ----------
 async function refreshAgents() {
-  const ids = [...new Set([...team().members, ...(S.view === 'settings' ? TEAM_IDS : [])])].filter((a) => AGENTS[a]?.kind !== 'api');
+  const ids = [...new Set([...team().members, ...(S.view === 'settings' ? TEAM_IDS : [])])].filter((a) => AGENTS[a]?.kind !== 'api' && AGENTS[a]?.kind !== 'web');
   await Promise.all(ids.map(async (a) => { S.cli[a] = (await call('agentStatus', a)) || {}; }));
   render();
 }
@@ -3233,7 +3235,7 @@ async function loadPerms(force = false) {
 // Settings › AI team › Test team: each connected teammate runs the same safe test.
 async function runTeamTest() {
   if (S.testing) return;
-  const ids = team().members.filter((a) => ready(a) && method(a) !== 'api' && ['anthropic', 'openai', 'google', 'xai', 'mistral', 'qwen'].includes(a));
+  const ids = team().members.filter((a) => ready(a) && method(a) !== 'api' && ['anthropic', 'openai', 'google', 'xai', 'mistral', 'qwen', 'cursor'].includes(a));
   if (!ids.length) { toast('No connected teammate with a CLI to test.'); return; }
   S.testing = true; S.teamTest = { running: ids, results: [] }; render();
   const r = await call('teamTest', ids);

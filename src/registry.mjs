@@ -10,7 +10,7 @@
 //     personal account (no CLI, no consumer API). The app opens their own site in
 //     an in-app window where you sign in yourself. The app never reads, scrapes or
 //     stores anything from those pages.
-export const AGENT_IDS = ['anthropic', 'openai', 'google', 'xai', 'mistral', 'qwen', 'perplexity', 'deepseek', 'ollama', 'freebuff'];
+export const AGENT_IDS = ['anthropic', 'openai', 'google', 'xai', 'mistral', 'qwen', 'cursor', 'perplexity', 'deepseek', 'ollama', 'freebuff', 'lovable', 'replit'];
 export const WEB_ONLY = ['copilot', 'meta'];
 
 // One-click install (Install button / Install all), always in a terminal you can see.
@@ -21,6 +21,7 @@ export const OLLAMA_NOTE = 'Ollama installs system-wide, so its official install
 //       'api' official API key from your own account only
 //       'local' runs on this computer
 //       'manual' interactive terminal only
+//       'web'    his own signed-in website, through the web sign-in bridge only (off until he turns it on)
 // web: the provider's own chat site (opened in an in-app window or your browser)
 // signin: the provider's own account page
 // export: how to get an official copy of your web chats (null = none offered)
@@ -34,7 +35,12 @@ export const AGENTS = {
   perplexity: { name: 'Perplexity', vendor: 'Perplexity', cls: 'a-perplexity', kind: 'api', tool: 'Sonar API', plan: 'an API key from your Perplexity account', install: '', headless: true, edits: false, api: true, mention: ['perplexity', 'pplx', 'sonar'], web: 'https://www.perplexity.ai/', signin: 'https://www.perplexity.ai/account/api', export: null },
   deepseek: { name: 'DeepSeek', vendor: 'DeepSeek', cls: 'a-deepseek', kind: 'api', tool: 'DeepSeek API', plan: 'an API key from your DeepSeek platform account', install: '', headless: true, edits: false, api: true, mention: ['deepseek'], web: 'https://chat.deepseek.com/', signin: 'https://platform.deepseek.com/api_keys', export: 'chat.deepseek.com → Settings → Data → Export data (JSON)' },
   ollama: { name: 'Local AI', vendor: 'Ollama, on this computer', cls: 'a-ollama', kind: 'local', tool: 'Ollama', plan: 'no account — runs on your own hardware', install: 'Ollama’s official installer (ollama.com/install.sh)', installNote: OLLAMA_NOTE, headless: true, edits: false, api: false, mention: ['local', 'ollama', 'localai'], web: null, signin: null, export: null },
+  cursor: { name: 'Cursor', vendor: 'Anysphere', cls: 'a-cursor', kind: 'cli', tool: 'Cursor CLI (cursor-agent)', plan: 'your Cursor account', install: 'Cursor’s official installer (cursor.com/install)', installNote: 'No password needed: Cursor’s own installer puts cursor-agent in ~/.local/bin.', headless: true, edits: true, api: false, mention: ['cursor', 'cursoragent'], web: 'https://cursor.com/agents', signin: 'https://cursor.com/dashboard', export: null, resume: 'cursor-agent --resume <id>' },
   freebuff: { name: 'FreeBuff', vendor: 'FreeBuff', cls: 'a-freebuff', kind: 'manual', tool: 'FreeBuff CLI', plan: 'your free FreeBuff account', install: 'npm install -g --prefix ~/.local freebuff', installNote: NPM_NOTE, headless: false, edits: true, api: false, mention: ['freebuff'], web: 'https://freebuff.com/', signin: 'https://freebuff.com/', export: null, resume: 'freebuff --continue' },
+  // App builders with only a website for personal accounts: in team chats through the web sign-in
+  // bridge (his own signed-in site, off until he turns it on), and their site in a window.
+  lovable: { name: 'Lovable', vendor: 'Lovable', cls: 'a-lovable', kind: 'web', tool: 'lovable.dev (web sign-in)', plan: 'your Lovable account', install: '', headless: false, edits: false, api: false, mention: ['lovable'], web: 'https://lovable.dev/', signin: 'https://lovable.dev/login', export: null },
+  replit: { name: 'Replit', vendor: 'Replit', cls: 'a-replit', kind: 'web', tool: 'replit.com Agent (web sign-in)', plan: 'your Replit account', install: '', headless: false, edits: false, api: false, mention: ['replit', 'replitagent'], web: 'https://replit.com/', signin: 'https://replit.com/login', export: null },
   // More teammates by API key or URL (2.x). Unfiltered: what they make is never forwarded
   // to the other AIs' context (placeholders instead), to protect the owner's other accounts.
   venice: { name: 'Venice', vendor: 'Venice AI', cls: 'a-venice', kind: 'api', tool: 'Venice API', plan: 'an API key from your Venice account', install: '', headless: true, edits: false, api: true, unfiltered: true, images: true, mention: ['venice', 'veniceai'], web: 'https://venice.ai/', signin: 'https://venice.ai/settings/api', export: null },
@@ -53,7 +59,7 @@ export const AGENTS = {
 };
 
 // Each AI's color (the same as the .a-* chips in styles.css).
-export const COLORS = { free: '#5bb37a', venice: '#e05a4f', civitai: '#3b82f6', gpu: '#8f9a5b', hearth: '#e08a4c', anthropic: '#d4a27f', openai: '#74c7a4', google: '#8ab4f8', xai: '#c9ccd1', mistral: '#fa7a35', qwen: '#8a7cf6', perplexity: '#20b8cd', deepseek: '#4d6bfe', ollama: '#e6ebe7', freebuff: '#a99be0', copilot: '#36b37e', meta: '#0a7cff' };
+export const COLORS = { free: '#5bb37a', venice: '#e05a4f', civitai: '#3b82f6', gpu: '#8f9a5b', hearth: '#e08a4c', anthropic: '#d4a27f', openai: '#74c7a4', google: '#8ab4f8', xai: '#c9ccd1', mistral: '#fa7a35', qwen: '#8a7cf6', perplexity: '#20b8cd', deepseek: '#4d6bfe', ollama: '#e6ebe7', freebuff: '#a99be0', cursor: '#e8e8e8', lovable: '#ff5fa2', replit: '#f26207', copilot: '#36b37e', meta: '#0a7cff' };
 
 // Why each provider is a full team member or a web window (shown on the Agents page).
 export const ACCESS_NOTE = {
@@ -66,7 +72,10 @@ export const ACCESS_NOTE = {
   perplexity: 'Team member by API: Perplexity has no CLI; the official Sonar API uses a key you create in your account. Chat, research, review — no file edits. Its web chat opens in a window.',
   deepseek: 'Team member by API: DeepSeek has no official CLI; its API uses a key from platform.deepseek.com. Chat, plan, review — no file edits. Its web chat opens in a window.',
   ollama: 'Full member: local models on this computer, no account.',
+  cursor: 'Full member: the Cursor CLI (cursor-agent) signs in with your Cursor account in the browser.',
   freebuff: 'Hands-on: FreeBuff only runs interactively in a terminal.',
+  lovable: 'Web sign-in bridge: Lovable has no CLI or personal-account API. With the bridge on it answers in team chats through lovable.dev, signed in as you (text only).',
+  replit: 'Web sign-in bridge: Replit Agent has no CLI or personal-account API. With the bridge on it answers in team chats through replit.com, signed in as you (text only).',
   copilot: 'Web window only: Microsoft offers no CLI or personal-account API for Copilot chat.',
   meta: 'Web window only: Meta AI has no CLI or personal-account API (the Llama API is a separate developer product).',
 };
@@ -83,7 +92,10 @@ export const BILLING = {
   deepseek: 'API key — billed per use to your DeepSeek platform balance.',
   ollama: 'Free — runs on your own computer. No account, never runs out.',
   free: 'Free — each provider\'s free tier with your own key. When one runs out, the next one answers.',
+  cursor: 'Uses your Cursor plan’s included usage — no API charges.',
   freebuff: 'Free FreeBuff account (it has its own daily limits).',
+  lovable: 'Your Lovable plan’s credits, used on Lovable’s own site.',
+  replit: 'Your Replit plan’s Agent credits, used on Replit’s own site.',
   copilot: 'Your Microsoft account, inside Microsoft’s own site.',
   meta: 'Your Meta account, inside Meta’s own site.',
   api: 'API key — billed per use to your developer account, separate from any subscription.',
@@ -99,7 +111,10 @@ export const DEFAULT_ROLES = {
   perplexity: 'Web research with sources',
   deepseek: 'Reasoning and code review',
   ollama: 'Local helper: free quick answers and reviews, works offline, never runs out of usage',
+  cursor: 'Coding: implementation, refactors and debugging',
   freebuff: 'Coding, hands-on in a terminal (cannot reply in chat by itself)',
+  lovable: 'App and UI ideas (web sign-in, text only)',
+  replit: 'App building ideas and second opinions (web sign-in, text only)',
 };
 
 // Agents that can be run without a person at the keyboard.

@@ -7,6 +7,7 @@
 //   Mistral  -> Mistral Vibe (`vibe -p --agent hearth-…`) sign in: `vibe --setup` (browser, Mistral account)
 //   Qwen     -> Qwen Code (`qwen -p`)             sign in: run `qwen`, choose Qwen OAuth
 //   Local    -> Ollama on this machine (HTTP on 127.0.0.1:11434, no account)
+//   Cursor   -> Cursor CLI (`cursor-agent -p`)    sign in: `cursor-agent login` (browser, Cursor account)
 //   FreeBuff -> `freebuff` (interactive only; opened in a terminal)
 // Every run reports the CLI's own session id, so the conversation can be
 // resumed later in that CLI (`claude --resume <id>`, `codex resume <id>` …).
@@ -22,11 +23,11 @@ const installer = require('./installer.cjs');
 const { claudeUsage } = require('./ops/usage.cjs');
 const perms = require('./permissions.cjs');
 
-const BIN = { anthropic: 'claude', openai: 'codex', google: 'gemini', xai: 'grok', mistral: 'vibe', qwen: 'qwen', freebuff: 'freebuff', ollama: 'ollama' };
-const CLI_AGENTS = ['anthropic', 'openai', 'google', 'xai', 'mistral', 'qwen'];
+const BIN = { anthropic: 'claude', openai: 'codex', google: 'gemini', xai: 'grok', mistral: 'vibe', qwen: 'qwen', cursor: 'cursor-agent', freebuff: 'freebuff', ollama: 'ollama' };
+const CLI_AGENTS = ['anthropic', 'openai', 'google', 'xai', 'mistral', 'qwen', 'cursor'];
 // Each tool's own sign-in. hold: keep the terminal open afterwards to read the result.
-const LOGIN = { anthropic: ['auth', 'login'], openai: ['login'], google: [], xai: ['login'], mistral: ['--setup'], qwen: [], freebuff: [] };
-const LOGIN_HOLD = ['anthropic', 'openai', 'xai'];
+const LOGIN = { anthropic: ['auth', 'login'], openai: ['login'], google: [], xai: ['login'], mistral: ['--setup'], qwen: [], cursor: ['login'], freebuff: [] };
+const LOGIN_HOLD = ['anthropic', 'openai', 'xai', 'cursor'];
 const NPM_PACKAGE = installer.NPM_PACKAGE;
 // Claude Code adds AI attribution to commits/PRs by default; the owner's rule is
 // commits only as Dragongamer9 with no AI attribution, so turn it off per run.
@@ -88,9 +89,23 @@ function childEnv() {
 
 // Gemini: Google's Antigravity CLI (agy) when it's installed anywhere on the
 // search path, otherwise the older Gemini CLI.
+// Cursor: its installer puts both `cursor-agent` and `agent` in ~/.local/bin. `agent` is too
+// common a name to trust anywhere else, so it only counts in ~/.local/bin.
+function binNames(agent) {
+  if (agent === 'google') return ['agy', 'gemini'];
+  return [BIN[agent]];
+}
 function findBinary(agent, custom) {
   if (custom) return fs.existsSync(custom) ? custom : null;
-  for (const name of agent === 'google' ? ['agy', 'gemini'] : [BIN[agent]]) {
+  // Web-only AIs (Lovable, Replit) have no program on this PC.
+  if (!BIN[agent]) return null;
+  if (agent === 'cursor') {
+    for (const p of [...searchDirs().map((d) => path.join(d, 'cursor-agent')), path.join(os.homedir(), '.local', 'bin', 'agent')]) {
+      try { fs.accessSync(p, fs.constants.X_OK); return p; } catch {}
+    }
+    return null;
+  }
+  for (const name of binNames(agent)) {
     for (const dir of searchDirs()) {
       const p = path.join(dir, name);
       try {
@@ -328,6 +343,18 @@ function parseGrok(stdout) {
   };
 }
 
+// Cursor CLI `--output-format json`: one object
+// { type: 'result', subtype: 'success', is_error, result, session_id, request_id? }.
+function parseCursor(stdout) {
+  const j = lastJson(stdout);
+  if (!j || Array.isArray(j)) return { text: String(stdout || '').trim(), sessionId: null, isError: false };
+  return {
+    text: typeof j.result === 'string' ? j.result : textOf(j.result ?? ''),
+    sessionId: typeof j.session_id === 'string' ? j.session_id : null,
+    isError: Boolean(j.is_error) || (typeof j.subtype === 'string' && j.subtype !== 'success'),
+  };
+}
+
 function parseVibe(stdout) {
   const j = lastJson(stdout);
   const msgs = Array.isArray(j) ? j : Array.isArray(j?.messages) ? j.messages : null;
@@ -511,6 +538,24 @@ async function runAgent({ agent, prompt, cwd, mode = 'read', model, timeoutMs, s
     if (res.code === 0 && parsed.text) return { ok: true, text: parsed.text, via: 'Mistral Vibe', sessionId: parsed.sessionId || resume || null };
     return { ok: false, error: classify(agent, res, parsed.text), partial: parsed.text || null, resumeFailed: Boolean(resume) };
   }
+  if (agent === 'cursor') {
+    // The prompt is a command-line argument (cursor-agent doesn't document reading stdin), so
+    // long briefs are trimmed to fit like agy's. --trust: headless runs can't answer its
+    // "trust this folder?" question. Read: ask mode (Q&A, no edits or commands). Standard
+    // and Full: --force, which lets it edit and run commands in its folder (Cursor's
+    // headless mode has nothing narrower; without it changes are only proposed).
+    const args = ['-p', '--output-format', 'json', '--trust', '--workspace', workdir];
+    if (mode === 'read') args.push('--mode', 'ask');
+    else args.push('--force');
+    if (resume) args.push('--resume', resume);
+    if (model) args.push('--model', model);
+    const dirNote = dirs.length ? `\n\nYou may also read these folders: ${dirs.join(', ')}` : '';
+    args.push(capArgPrompt(`${prompt}${dirNote}`));
+    const res = await run(file, args, { cwd: workdir, timeoutMs, signal });
+    const parsed = parseCursor(res.out);
+    if (res.code === 0 && !parsed.isError && parsed.text) return { ok: true, text: parsed.text, via: 'Cursor CLI', sessionId: parsed.sessionId || resume || null };
+    return { ok: false, error: classify(agent, res, parsed.text), partial: parsed.text || null, resumeFailed: Boolean(resume) };
+  }
   return { ok: false, error: { kind: 'unsupported', message: 'Unknown agent.' } };
 }
 
@@ -552,6 +597,7 @@ async function status(agent, bin) {
 
 async function toolStatus(agent, bin) {
   if (agent === 'ollama') return ollamaStatus();
+  if (!BIN[agent]) return { installed: false, signedIn: false, path: null, webOnly: true };
   const file = bin || findBinary(agent);
   if (!file) return { installed: false, signedIn: false, path: null };
   if (agent === 'anthropic') {
@@ -573,6 +619,14 @@ async function toolStatus(agent, bin) {
   if (agent === 'google') return { installed: true, signedIn: geminiSignedIn(), path: file };
   if (agent === 'xai') return { installed: true, signedIn: grokSignedIn(), path: file };
   if (agent === 'qwen') return { installed: true, signedIn: qwenSignedIn(), path: file };
+  if (agent === 'cursor') {
+    // `cursor-agent status` says "Logged in as …" or "Not logged in"; a CURSOR_API_KEY also counts.
+    if (process.env.CURSOR_API_KEY) return { installed: true, signedIn: true, path: file };
+    const r = await run(file, ['status'], { timeoutMs: 20000 });
+    const all = `${r.out}\n${r.err}`;
+    const signedIn = /not (logged|signed) in|log ?in required|unauthenticated/i.test(all) ? false : /logged in|signed in/i.test(all) ? true : null;
+    return { installed: true, signedIn, path: file };
+  }
   // Vibe keeps a browser sign-in in the OS keyring, which can't be checked
   // without reading it; null = installed, sign-in state unknown.
   if (agent === 'mistral') return { installed: true, signedIn: process.env.MISTRAL_API_KEY || fileHas(path.join(os.homedir(), '.vibe', '.env'), 'MISTRAL_API_KEY') ? true : null, path: file };
@@ -626,7 +680,7 @@ function login(agent, bin, cwd) {
 // login itself, so disconnecting means asking the official tool to forget it.
 async function logout(agent, bin) {
   const file = bin || findBinary(agent);
-  if (agent === 'anthropic' || agent === 'openai' || agent === 'xai') {
+  if (agent === 'anthropic' || agent === 'openai' || agent === 'xai' || agent === 'cursor') {
     if (!file) return { ok: false, message: `${BIN[agent]} is not installed.` };
     const r = await run(file, agent === 'anthropic' ? ['auth', 'logout'] : ['logout'], { timeoutMs: 20000 });
     return r.code === 0 ? { ok: true } : { ok: false, message: (r.err || r.out || `exit ${r.code}`).trim().split('\n').slice(-1)[0] };
@@ -669,4 +723,4 @@ async function install(list, { fetchImpl } = {}) {
   return r.ok ? { ...r, agents: plan.agents, plan: plan.plan } : r;
 }
 
-module.exports = { agyRefusalDetail, isAgy, capArgPrompt, ARG_PROMPT_LIMIT, imageInputs, runAgent, status, login, logout, install, openTerminal, findBinary, isLimit, resetHint, parseClaude, parseGemini, parseCodexEvents, parseGrok, parseVibe, lastJson, run, searchDirs, BIN, CLI_AGENTS, NPM_PACKAGE, execFile };
+module.exports = { agyRefusalDetail, isAgy, capArgPrompt, ARG_PROMPT_LIMIT, imageInputs, runAgent, status, login, logout, install, openTerminal, findBinary, isLimit, resetHint, parseClaude, parseGemini, parseCodexEvents, parseGrok, parseCursor, parseVibe, lastJson, run, searchDirs, BIN, CLI_AGENTS, NPM_PACKAGE, execFile };

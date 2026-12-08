@@ -1,5 +1,5 @@
 // Input validation for everything that crosses the IPC boundary.
-const PROVIDERS = Object.freeze(['anthropic', 'openai', 'google', 'xai', 'mistral', 'qwen', 'perplexity', 'deepseek', 'ollama', 'freebuff']);
+const PROVIDERS = Object.freeze(['anthropic', 'openai', 'google', 'xai', 'mistral', 'qwen', 'perplexity', 'deepseek', 'ollama', 'freebuff', 'cursor', 'lovable', 'replit']);
 // Providers with an official API-key connection.
 const LIVE_PROVIDERS = Object.freeze(['anthropic', 'openai', 'xai', 'mistral', 'perplexity', 'deepseek']);
 const MAX_STATE_BYTES = 5 * 1024 * 1024;

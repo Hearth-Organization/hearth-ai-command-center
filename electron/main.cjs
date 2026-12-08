@@ -162,7 +162,7 @@ function normalSettings(s) {
     team: cleanTeam(s.team),
     // 2.10: everyone the lead picks works at the same time (each in its own copy). On unless the owner turns it off.
     teamParallel: s.teamParallel !== false,
-    // 3.1: Perplexity, DeepSeek, Venice, FreeBuff through his signed-in website. Each off until he turns it on.
+    // 3.1: Perplexity, DeepSeek, Venice, FreeBuff (and Lovable, Replit) through his signed-in website. Each off until he turns it on.
     webBridge: webBridgeLib.cleanBridge(s.webBridge),
     // New in this version: defaults shown at read time, saved only when the owner changes one.
     // A desktop notification when a long turn finishes or an AI needs him.
@@ -200,7 +200,9 @@ function cleanInstructions(c) {
   const t = (v) => (typeof v === 'string' ? v.slice(0, 3000) : '');
   return c && typeof c === 'object' && !Array.isArray(c) ? { about: t(c.about), style: t(c.style) } : { about: '', style: '' };
 }
-const TEAM_IDS = ['anthropic', 'openai', 'google', 'xai', 'mistral', 'qwen', 'perplexity', 'deepseek', 'ollama', 'venice', 'civitai', 'gpu', 'hearth', 'free', 'freebuff'];
+const TEAM_IDS = ['anthropic', 'openai', 'google', 'xai', 'mistral', 'qwen', 'cursor', 'perplexity', 'deepseek', 'ollama', 'venice', 'civitai', 'gpu', 'hearth', 'free', 'freebuff', 'lovable', 'replit'];
+// Only through his own signed-in website (the web sign-in bridge): no CLI and no API for personal accounts.
+const WEB_ONLY_TEAM = ['lovable', 'replit'];
 // Teammates by key or URL (electron/teammates.cjs; Hearth devices: electron/hearth-devices.cjs):
 // answered through their own API.
 const TEAMMATES = ['venice', 'civitai', 'gpu', 'hearth', 'free'];
@@ -1136,7 +1138,7 @@ function registerIpc() {
   });
   teamCheck.register({
     handle, agents, readSettings, dataDir,
-    methodOf: (agent) => (TEAMMATES.includes(agent) || API_ONLY.includes(agent) ? 'api' : (LIVE_PROVIDERS.includes(agent) && readSettings().connection[agent] === 'api') ? 'api' : 'cli'),
+    methodOf: (agent) => (TEAMMATES.includes(agent) || API_ONLY.includes(agent) || WEB_ONLY_TEAM.includes(agent) ? 'api' : (LIVE_PROVIDERS.includes(agent) && readSettings().connection[agent] === 'api') ? 'api' : 'cli'),
     guardSettings, logChange: (changes, by) => settingsLog().add(changes, by),
     protectFiles: () => [settingsFile(), `${settingsFile()}.bak`, path.join(dataDir(), 'settings-log.json')],
   });
@@ -1157,6 +1159,7 @@ function registerParity() {
 async function apiCall(agent, model, prompt, signal) {
   // 3.1: his own signed-in website instead of a paid key, only when he turned the bridge on for this AI.
   if (webBridge && readSettings().webBridge[agent] === true) return webBridge.ask(agent, prompt, signal);
+  if (WEB_ONLY_TEAM.includes(agent)) return { ok: false, error: { kind: 'auth', message: `Turn on ${agent === 'lovable' ? 'Lovable' : 'Replit'}'s web sign-in bridge in Settings › Accounts first.` } };
   if (agent === 'hearth') return parityApi ? parityApi.hearth.chat({ prompt, model, signal }) : { ok: false, error: { kind: 'auth', message: 'Not ready.' } };
   if (TEAMMATES.includes(agent)) return parityApi ? parityApi.teammates.chat(agent, { prompt, model, signal }) : { ok: false, error: { kind: 'auth', message: 'Not ready.' } };
   const r = await callProvider({ provider: agent, apiKey: secrets.get(agent), model: validateModel(model || DEFAULT_MODELS[agent]), prompt });
@@ -1184,7 +1187,7 @@ function registerV2() {
     stateFileFor: (id) => ops.projectStateFile(id),
     extraAgents: TEAMMATES,
     guardSettings,
-    apiConnected: (agent) => readSettings().webBridge[agent] === true || TEAMMATES.includes(agent) || API_ONLY.includes(agent) || (LIVE_PROVIDERS.includes(agent) && readSettings().connection[agent] === 'api'),
+    apiConnected: (agent) => readSettings().webBridge[agent] === true || WEB_ONLY_TEAM.includes(agent) || TEAMMATES.includes(agent) || API_ONLY.includes(agent) || (LIVE_PROVIDERS.includes(agent) && readSettings().connection[agent] === 'api'),
     callApi: (agent, model, prompt, signal) => apiCall(agent, model, prompt, signal),
   });
 }

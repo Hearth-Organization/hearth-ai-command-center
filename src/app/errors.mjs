@@ -34,13 +34,14 @@ export function plainError(agent, error = {}) {
 }
 
 // A teammate's true status for the team lists.
-// info: { inTeam, kind: 'cli'|'api'|'local'|'manual'|'teammate', installed, signedIn, keySaved, ready }
+// info: { inTeam, kind: 'cli'|'api'|'local'|'manual'|'web'|'teammate', installed, signedIn, keySaved, ready }
 export function teammateStatus(id, info = {}) {
   if (!info.inTeam) return { state: 'off', label: 'off', why: 'Not in your team (Settings › AI team).' };
   if (info.ready) return { state: 'connected', label: 'connected', why: '' };
   if (info.kind === 'teammate') return { state: 'key', label: id === 'gpu' || id === 'hearth' ? 'needs a server' : 'needs a key', why: id === 'gpu' ? 'Add your GPU server in Settings › Accounts.' : id === 'hearth' ? 'Type your Home server\'s address in Settings › Accounts › Hearth devices.' : `Add your ${nm(id)} key in Settings › Accounts.` };
   if (info.kind === 'api') return { state: 'key', label: 'needs a key', why: `Add your ${nm(id)} API key in Settings › Accounts.` };
   if (info.kind === 'local') return { state: 'cli', label: 'not running', why: 'Ollama isn\'t running on this PC.' };
+  if (info.kind === 'web') return { state: 'off', label: 'web sign-in off', why: `Turn on ${nm(id)}'s web sign-in bridge in Settings › Accounts.` };
   if (info.kind === 'manual') return { state: 'off', label: 'terminal only', why: 'FreeBuff only works in a terminal.' };
   if (!info.installed) return { state: 'cli', label: 'CLI missing', why: `Install ${AGENTS[id]?.tool || nm(id)} in Settings › Accounts.` };
   if (info.signedIn === false) return { state: 'signin', label: 'not signed in', why: `Sign in to ${nm(id)} in Settings › Accounts.` };
