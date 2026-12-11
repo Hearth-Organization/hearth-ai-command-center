@@ -50,6 +50,8 @@ const API_ONLY = ['perplexity', 'deepseek', ...more.KEYED.filter((a) => a !== 'k
 // 3.4.1: smaller sizes too (the app looked like it was at 150% on his screen). The owner picks it; never changed by itself.
 const TEXT_SIZES = [67, 75, 80, 90, 100, 115, 130, 150];
 const THEMES = ['hearth', 'dark', 'light', 'system'];
+// 1.18.1: the same ids as src/looks.mjs STYLE_IDS (test/styles.test.mjs keeps them in step).
+const STYLES = ['claude', 'chatgpt', 'grok', 'grokbot', 'gemini', 'perplexity', 'deepseek', 'lechat', 'copilot', 'hearth', 'futuristic', 'board', 'nyarch', 'hologram', 'dark', 'classic'];
 
 // 3.14: start with the password store the keys were saved in, whatever the desktop (electron/keyring-store.cjs).
 const keyringStore = require('./keyring-store.cjs');
@@ -141,6 +143,9 @@ function normalSettings(s) {
     // The Claude app look, the only one (the owner, Nov 22: "By default i want it to look like the claude app, and
     // only the claude app"). Gold hologram, Dark and Classic are gone; nothing else in settings changes.
     design: 'claude',
+    // 1.18.1 Styles (src/looks.mjs): colours on the Claude app layout. Claude unless he picks another.
+    style: STYLES.includes(s.style) ? s.style : 'claude',
+    styleAccent: ['style', 'blue', 'teal', 'green', 'yellow', 'orange', 'red', 'pink', 'purple', 'slate'].includes(s.styleAccent) ? s.styleAccent : 'style',
     // 3.14 Appearance: the reading font, Enter sends, and the team's cores in the message box.
     chatFont: ['serif', 'sans', 'dyslexic'].includes(s.chatFont) ? s.chatFont : 'serif',
     sendOnEnter: s.sendOnEnter !== false,

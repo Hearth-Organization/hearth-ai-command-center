@@ -11,6 +11,7 @@ import './vendor/highlight/github-dark.min.css';
 import { AGENTS, COLORS, TEAMMATE_IDS, UNFILTERED, MORE_IDS, MAKERS, BRIDGE, MORE_GROUPS, aliasOf } from './registry.mjs';
 import { icon } from './icons.mjs';
 import { tokensToCss, pickMode } from './theme.mjs';
+import { STYLES, STYLE_IDS, STYLE_GROUPS, ACCENTS, styleOf, modeFor, styleCss, uiOf, greetingFor } from './looks.mjs';
 import { autoTitle, moveInGroup, dropInGroup } from './chats.mjs';
 import { groupChats, repoHint, greeting, fmtBytes, ago } from './app/groups.mjs';
 import { groupSteps } from './app/steps.mjs';
@@ -99,6 +100,8 @@ const DESIGNS = ['claude', 'adwaita', 'hologram', 'classic'];
 // The owner, Nov 22: "By default i want it to look like the claude app, and only the claude app": one look.
 const designOf = () => 'claude';
 const isClaude = () => designOf() === 'claude';
+// 1.18.1 Styles: colours on top of the Claude app layout (src/looks.mjs).
+const styleIdOf = (s = S.settings) => (STYLE_IDS.includes(s.style) ? s.style : 'claude');
 // Who's switched off in this chat (the team picker's switches; kept with the chat, never in settings).
 const offIn = (R) => (R ? R.sessions?._off || [] : S.homeOff || []);
 
@@ -1335,8 +1338,8 @@ function sideClaude(groups, item, hidden, working) {
   const rest = groups.filter((g) => g.key !== 'pinned').flatMap((g) => g.items);
   const nm = ownerName();
   return `<div class="cl-brand"><b>Command Center</b><button class="ib ghost" data-a="side-toggle" title="Hide the sidebar" aria-label="Hide the sidebar">${icon('panel', 'sm')}</button></div>
-    <button class="cl-new" data-a="new-chat"><span class="cl-plus">${icon('plus', 'sm')}</span>New chat</button>
-    <nav class="cl-places">${CLAUDE_PLACES.map(([k, ic, label, a, on, t]) => `<button class="navitem ${on() ? 'on' : ''}" data-a="${a}" data-k="${k}" ${t ? `data-t="${t}"` : ''}>${icon(ic, 'sm')}${esc(label)}</button>`).join('')}
+    <button class="cl-new" data-a="new-chat" title="New chat"><span class="cl-plus">${icon('plus', 'sm')}</span>New chat</button>
+    <nav class="cl-places">${CLAUDE_PLACES.map(([k, ic, label, a, on, t]) => `<button class="navitem ${on() ? 'on' : ''}" data-a="${a}" data-k="${k}" ${t ? `data-t="${t}"` : ''} title="${esc(label)}">${icon(ic, 'sm')}${esc(label)}</button>`).join('')}
       <button class="navitem" data-a="temp-chat" title="Nothing is saved: no chat file, no history, no memory">${icon('eyeoff', 'sm')}Temporary chat</button></nav>
     <label class="search">${icon('search', 'sm')}<input id="chat-search" placeholder="Search chats" value="${esc(S.search)}" aria-label="Search chats"></label>
     <div class="list" id="chat-list">
@@ -1352,7 +1355,7 @@ function sideClaude(groups, item, hidden, working) {
 }
 function homeClaude() {
   return `<div class="home cl-home">
-    <h1 class="cl-greet"><span class="cl-spark" aria-hidden="true">✻</span>${esc(partOfDay())}, ${esc(ownerName())}</h1>
+    <h1 class="cl-greet"><span class="cl-spark" aria-hidden="true">✻</span>${esc(greetingFor(styleIdOf(), ownerName(), `${partOfDay()}, ${ownerName()}`))}</h1>
     ${composer('How can the team help today?')}
     <div class="sugs">${QUICK.map(([ic, label], i) => `<button class="sug" data-a="quick" data-i="${i}">${icon(ic, 'sm')}${esc(label)}</button>`).join('')}<button class="sug" data-a="studio">${icon('pic', 'sm')}Make a picture or video</button></div>
     <div class="fine cl-status">${esc(signedInLine().replace(' signed in', ''))} ${live().length ? `${live().length === 1 ? 'is' : 'are'} ready` : ''} · builds and tests run in GitHub Actions · nothing reaches main without you</div>
@@ -1398,9 +1401,29 @@ function teamPickClaude(p) {
     ${S.clSolo ? `<div class="wa-grid">${on.map((a) => `<button class="wa ${S.mode === a ? 'on' : ''}" data-a="set-mode" data-v="${a}">${mono(a, 'sm')}<span>${esc(aiName(a))}</span></button>`).join('')}<button class="wa ${S.mode === 'team' ? 'on' : ''}" data-a="set-mode" data-v="team">${icon('users', 'sm')}<span>Whole team</span></button></div>` : ''}
     <button class="it" data-a="team-check-go">${icon('check', 'sm')}Test team<small>a check word from every teammate</small></button></div>`;
 }
+// 1.18.1 Pick a style (command-center/mockups/2026-12-10-new-looks, look-3): a tile per style, then accent.
+function styleTile(st, on, mode) {
+  const c = st[modeFor(st.id, mode)];
+  return `<button class="sty-tile ${on ? 'on' : ''}" data-a="style-pick" data-v="${st.id}" aria-pressed="${on}" title="${esc(st.note)}">
+    <span class="sty-pv" style="background:${c.bg};border-color:${c.line}"><i style="background:${c.side};border-color:${c.line}"></i><b style="background:${c.bubble}"></b><u style="background:${c.text}"></u><u style="background:${c.muted}"></u><em style="background:${c.accent}"></em></span>
+    <span class="sty-nm">${esc(st.name)}${on ? '<small>In use</small>' : ''}</span><span class="sty-nt">${esc(st.note)}</span></button>`;
+}
+function stylePicker(s) {
+  const cur = styleIdOf(s);
+  const mode = document.documentElement.dataset.mode === 'light' ? 'light' : 'dark';
+  const acc = ACCENTS[s.styleAccent] ? s.styleAccent : 'style';
+  const own = styleOf(cur)[modeFor(cur, mode)].accent;
+  const sw = [['style', own, 'The style\'s own'], ...Object.entries(ACCENTS).map(([k, v]) => [k, v, k[0].toUpperCase() + k.slice(1)])];
+  const lost = cur === 'classic' && !S.theme.found;
+  return `<div class="box sty-box"><h3>Style</h3>
+    ${STYLE_GROUPS.map((g) => `<div class="sty-grp">${esc(g)}</div><div class="sty-grid">${STYLES.filter((x) => x.group === g).map((x) => styleTile(x, x.id === cur, mode)).join('')}</div>`).join('')}
+    ${lost ? '<div class="note sub">Hearth OS\'s colours weren\'t found on this PC, so this shows the first Hearth look instead. <button class="mini" data-a="style-pick" data-v="claude">Use Claude</button></div>' : ''}
+    ${styleOf(cur).light ? '' : '<div class="note sub">This style is dark only, so Colour mode doesn\'t change it.</div>'}
+    <div class="srow">Accent colour<span class="d">buttons, links and the send button</span><span class="grow"></span><span class="sty-sw">${sw.map(([k, v, l]) => `<button class="sty-dot ${acc === k ? 'on' : ''}" data-a="style-accent" data-v="${k}" style="background:${v}" title="${esc(l)}" aria-label="${esc(l)}" aria-pressed="${acc === k}"></button>`).join('')}</span></div></div>`;
+}
 function lookClaudeRows(s) {
   const seg = (a, cur, list) => list.map(([v, l]) => `<button class="seg ${cur === v ? 'on' : ''}" data-a="${a}" data-v="${v}">${l}</button>`).join('');
-  return `${row('Colour mode', 'Light, dark, or the same as Hearth OS', seg('theme', ['hearth', 'system'].includes(s.theme) ? 'hearth' : s.theme, [['light', 'Light'], ['dark', 'Dark'], ['hearth', 'Match Hearth']]))}
+  return `${row('Colour mode', 'Light, dark, the same as your PC, or the same as Hearth OS', seg('theme', ['hearth', 'dark', 'light', 'system'].includes(s.theme) ? s.theme : 'hearth', [['light', 'Light'], ['dark', 'Dark'], ['system', 'Follow my PC'], ['hearth', 'Match Hearth']]))}
     ${row('Chat font', 'The font answers are written in', seg('chat-font', s.chatFont || 'serif', [['serif', 'Serif'], ['sans', 'Sans'], ['dyslexic', 'Dyslexic friendly']]))}
     ${row('Send with Enter', 'Off: Enter makes a new line and Ctrl+Enter sends', tog(s.sendOnEnter !== false, 'send-enter'))}
     ${row('Cores in the message box', 'The team\'s little cores beside “Team”', tog(s.composerCores !== false, 'composer-cores'))}
@@ -2729,7 +2752,7 @@ function section(k) {
       <div class="srow">On this PC<span class="d">web page screenshots: ${S.mkeys.screenshot ? 'yes (headless browser found)' : 'no Chromium or Chrome found'} · reading aloud: ${esc(S.mkeys.tts || 'Web Speech, or install espeak-ng')} · PDF text: ${S.mkeys.pdftotext ? 'pdftotext' : 'install poppler-utils, or add a Mistral key'}</span></div></div>
       <div class="box"><h3>${icon('users', 'sm')}More teammates</h3><p class="fine">Each one joins your team (Settings › AI team) once you add its key or address. Keys stay in the encrypted store. They are told the same hard limits: never sexual content involving minors, never sexual images of real, identifiable people, nothing illegal. What they make is shown to you but never forwarded to Claude, ChatGPT or Gemini.</p>
       <div class="srow">${mono('free')}<b>Free AI</b><span class="d">free tiers of several providers with your own free keys: when one runs out, the next one answers · ${M.free?.ready ? `${(M.free.providers || []).filter((p) => p.key).length} added` : 'Add at least one free key'}</span></div>
-      ${(M.free?.providers || []).map((p) => `<div class="srow sub"><b>${esc(p.name)}</b><span class="d">${p.key ? `key saved${p.model ? ` · ${esc(p.model)}` : ''}${p.resting ? ' · at its free limit, resting' : ''}` : 'no key yet'}</span><span class="grow"></span>${p.key ? '' : `<a class="mini" href="${esc(p.keys)}" target="_blank" rel="noopener">Get a key</a>`}<button class="mini" data-a="mate-key" data-v="free.${esc(p.id)}">${p.key ? 'Change key' : 'Add key'}</button>${p.key ? `<button class="mini" data-a="mate-unkey" data-v="free.${esc(p.id)}">Remove</button>` : ''}</div>`).join('')}
+      ${(M.free?.providers || []).map((p) => `<div class="srow sub"><b>${esc(p.name)}</b><span class="d">${p.key ? `key saved${p.model ? ` · ${esc(p.model)}` : ''}${p.resting ? ' · at its free limit, resting' : ''}` : 'no key yet'}${p.note ? ` · ${esc(p.note)}` : ''}</span><span class="grow"></span>${p.key ? '' : `<a class="mini" href="${esc(p.keys)}" target="_blank" rel="noopener">Get a key</a>`}<button class="mini" data-a="mate-key" data-v="free.${esc(p.id)}">${p.key ? 'Change key' : 'Add key'}</button>${p.key ? `<button class="mini" data-a="mate-unkey" data-v="free.${esc(p.id)}">Remove</button>` : ''}</div>`).join('')}
       <div class="note sub">Tried in this order; the reply says which one answered. Stay inside each provider's terms: one account each, for your own use. Based on FreeLLMAPI (github.com/tashfeenahmed/freellmapi, MIT).</div>
       <div class="srow">${mono('venice')}<b>Venice</b><span class="d">uncensored chat and pictures · ${M.keys?.venice ? 'key saved' : 'Add your Venice key'}</span><span class="grow"></span><button class="mini" data-a="mate-key" data-v="venice">${M.keys?.venice ? 'Change key' : 'Add key'}</button>${M.keys?.venice ? '<button class="mini" data-a="mate-unkey" data-v="venice">Remove</button>' : ''}</div>
       <div class="srow sub">Text model<select data-a="venice-model">${(M.models?.venice || []).map((x) => `<option ${c.venice?.model === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>Picture model<select data-a="venice-image">${(M.models?.veniceImage || []).map((x) => `<option ${c.venice?.imageModel === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select><span class="d">pictures use safe_mode off (Venice's default blurs adult pictures)</span></div>
@@ -2844,7 +2867,7 @@ function section(k) {
     const holo = design === 'hologram';
     const ACC = [['blue', 'Blue'], ['teal', 'Teal'], ['green', 'Green'], ['yellow', 'Yellow'], ['orange', 'Orange'], ['red', 'Red'], ['pink', 'Pink'], ['purple', 'Purple'], ['slate', 'Slate']];
     // 3.12 (settings-7): Look: Style, Accent colour, Text size.
-    return `<h1>Appearance</h1><div class="box"><h3>Look</h3>
+    return `<h1>Appearance</h1>${stylePicker(s)}<div class="box"><h3>Look</h3>
       ${lookClaudeRows(s)}
       <div class="srow" ${design === 'claude' ? 'hidden' : ''}>Accent colour<span class="d"></span><span class="grow"></span><select data-a="accent-pick" ${design !== 'adwaita' ? 'disabled' : ''}>${ACC.map(([v, l]) => `<option value="${v}" ${(s.accent || 'blue') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       ${['classic', 'claude'].includes(design) ? '' : '<div class="note sub">Theme and your Hearth OS colours apply when Style is Classic.</div>'}
@@ -3378,11 +3401,22 @@ function applyTheme() {
   document.documentElement.dataset.chatfont = ['sans', 'dyslexic'].includes(S.settings.chatFont) ? S.settings.chatFont : 'serif';
   document.documentElement.dataset.accent = S.settings.accent || 'blue';
   // The Claude app look follows Colour mode like Classic, with its own colours (Hearth's tokens only in Classic).
-  const follow = design === 'classic' && S.settings.theme === 'hearth' && S.theme.found;
-  document.documentElement.dataset.mode = holo ? 'dark' : pickMode(S.settings.theme, { ...S.theme, systemDark });
+  // 1.18.1: the picked Style's colours; "Follow my Hearth look" uses Hearth OS's own colours when it can find them.
+  const style = styleIdOf();
+  const follow = style === 'classic' && S.theme.found;
+  const mode = holo ? 'dark' : modeFor(style, pickMode(S.settings.theme, { ...S.theme, systemDark }));
+  document.documentElement.dataset.mode = mode;
+  document.documentElement.dataset.style = style;
+  // The app's layout: an icon strip instead of the side list, answers in bubbles (src/looks.mjs ui).
+  const ui = uiOf(style);
+  document.documentElement.dataset.side = ui.side;
+  document.documentElement.dataset.answers = ui.answers;
+  document.documentElement.dataset.you = ui.you2;
+  document.documentElement.dataset.greet = ui.gradient ? 'gradient' : 'plain';
   document.documentElement.classList.toggle('reduce-motion', S.settings.reduceMotion === true);
   const set = (id, css) => { let el = document.getElementById(id); if (!el) { el = document.createElement('style'); el.id = id; document.head.appendChild(el); } el.textContent = css; };
-  set('hearth-tokens', follow ? tokensToCss(S.theme.tokens) : '');
+  set('hearth-style', follow ? '' : styleCss(style, mode, S.settings.styleAccent || 'style'));
+  set('hearth-tokens', follow ? tokensToCss(S.theme.tokens).replace(':root:root', ':root:root:root:root:root') : '');
   set('hearth-css', follow ? S.theme.css || '' : '');
 }
 
@@ -3911,6 +3945,9 @@ document.addEventListener('click', async (ev) => {
     case 'fit-screen': await setSettings({ fitScreen: S.settings.fitScreen !== true }); S.screen = (await call('screenInfo')) || S.screen; return render();
     case 'reduce-motion': return setSettings({ reduceMotion: !S.settings.reduceMotion });
     case 'chat-font': return setSettings({ chatFont: d.v });
+    // 1.18.1: picking a style also picks its answer font (serif or sans), unless he chose the dyslexia-friendly one.
+    case 'style-pick': { const st = styleOf(d.v); return setSettings(S.settings.chatFont === 'dyslexic' ? { style: st.id } : { style: st.id, chatFont: st.read }); }
+    case 'style-accent': return setSettings({ styleAccent: d.v });
     case 'send-enter': return setSettings({ sendOnEnter: S.settings.sendOnEnter === false });
     case 'composer-cores': return setSettings({ composerCores: S.settings.composerCores === false });
     case 'go-set': S.view = 'settings'; S.pane = null; S.pop = null; S.tab = d.t || 'team'; render(true); return loadSection(S.tab);

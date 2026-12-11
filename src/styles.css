@@ -1358,7 +1358,7 @@ details.more-acct > summary { cursor: pointer; font-weight: 700; color: var(--st
 .cl-brand button { -webkit-app-region: no-drag; }
 .cl-new { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 9px; color: var(--accent); font-weight: 600; width: 100%; text-align: left; flex: none; }
 .cl-new:hover { background: var(--hover); }
-.cl-plus { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; }
+.cl-plus { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
 .cl-plus svg { stroke-width: 2.4; }
 .cl-places { display: flex; flex-direction: column; gap: 1px; margin: 6px 0 4px; flex: none; }
 :root[data-design="claude"] .navitem { padding: 6px 10px; border-radius: 8px; font-size: 13.5px; color: var(--text); display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; }
@@ -1398,7 +1398,7 @@ details.more-acct > summary { cursor: pointer; font-weight: 700; color: var(--st
 .cl-cores { display: inline-flex; }
 .cl-cores > * { margin-right: -5px; }
 .cl-cores > *:last-child { margin-right: 4px; }
-.cl-send { width: 32px; height: 32px; border-radius: 9px; background: var(--btn); color: #fff; font-size: 17px; font-weight: 700; display: grid; place-items: center; }
+.cl-send { width: 32px; height: 32px; border-radius: 9px; background: var(--btn); color: var(--accent-ink); font-size: 17px; font-weight: 700; display: grid; place-items: center; }
 .cl-send:hover { background: var(--accent); }
 .cl-send.stop { background: var(--muted); }
 :root[data-design="claude"] .dock .composer.cl-box .cnote { border-radius: 10px; margin-bottom: 8px; }
@@ -1429,7 +1429,7 @@ details.more-acct > summary { cursor: pointer; font-weight: 700; color: var(--st
 /* cards: artifact/preview, changes, Approve & merge (claude-look-2) */
 :root[data-design="claude"] .card { background: var(--cl-card); border: 1px solid var(--line); border-radius: 12px; }
 :root[data-design="claude"] .card.ch { border: 1.5px solid var(--accent); }
-:root[data-design="claude"] .card .btn.p, :root[data-design="claude"] .btn.p { background: var(--btn); color: #fff; border-radius: 9px; }
+:root[data-design="claude"] .card .btn.p, :root[data-design="claude"] .btn.p { background: var(--btn); color: var(--accent-ink); border-radius: 9px; }
 :root[data-design="claude"] .btn { border-radius: 9px; }
 :root[data-design="claude"] .card .add { color: #7fbf8d; }
 :root[data-design="claude"] .card .del { color: #e8846f; }
@@ -1448,7 +1448,7 @@ details.more-acct > summary { cursor: pointer; font-weight: 700; color: var(--st
 :root[data-design="claude"] .tog.on { background: var(--accent); }
 :root[data-design="claude"] .tog::after { background: #fff; }
 :root[data-design="claude"] .seg { border: 1px solid var(--line); padding: 5px 11px; border-radius: 8px; color: var(--muted); }
-:root[data-design="claude"] .seg.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+:root[data-design="claude"] .seg.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 /* Settings as a page (claude-look-5/-12) */
 :root[data-design="claude"] .main.settings-mode .top { display: none; }
 :root[data-design="claude"] .main.settings-mode .body { background: var(--bg); padding: 0; }
@@ -1577,7 +1577,7 @@ details.more-acct > summary { cursor: pointer; font-weight: 700; color: var(--st
 :root[data-design="claude"] .hab-foot .btn, :root[data-design="claude"] .hab3d-bar .btn { border-radius: 9px; }
 .cl-dot.big { width: 30px; height: 30px; margin-right: 4px; box-shadow: none; }
 .cl-pt .cl-ptt { flex: 1 1 auto; min-width: 70px; }
-:root[data-design="claude"] .cl-set .mini.p { background: var(--btn); border-color: var(--btn); color: #fff; }
+:root[data-design="claude"] .cl-set .mini.p { background: var(--btn); border-color: var(--btn); color: var(--accent-ink); }
 :root[data-design="claude"] .codeblock { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--cl-code); }
 :root[data-design="claude"] .codeblock .cb-hd { background: transparent; border-bottom: 1px solid var(--line); padding: 4px 10px; }
 :root[data-design="claude"] .codeblock .cb-hd .mini { border: 0; color: var(--muted); }
@@ -1602,3 +1602,66 @@ details.more-acct > summary { cursor: pointer; font-weight: 700; color: var(--st
 .hab3d-pills { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 .hab3d-pill { position: absolute; transform: translate(-50%, -100%); background: var(--panel, #30302e); color: var(--strong, #faf9f5); border: 1px solid var(--line-2, #4a4a43); border-radius: 999px; padding: 3px 10px; font: 500 12px var(--font, sans-serif); white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
 .hab3d-pill[hidden], .hab3d-pills[hidden] { display: none; }
+
+/* ===================== 1.18.1: Pick a style (src/looks.mjs; workspace mockup 2026-12-10-new-looks, look-3) =====================
+   A tile per style with a little picture of its colours; the picked one is ringed. */
+.sty-box h3 { margin-bottom: 4px; }
+.sty-grp { font-size: 12px; color: var(--faint); font-weight: 600; margin: 14px 2px 8px; }
+.sty-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px; }
+.sty-tile { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; padding: 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); text-align: left; color: var(--text); min-width: 0; }
+.sty-tile:hover { border-color: var(--line-2); background: var(--hover); }
+.sty-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sty-tile.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.sty-pv { position: relative; width: 100%; align-self: stretch; flex: none; height: 74px; border-radius: 8px; border: 1px solid; overflow: hidden; display: block; margin-bottom: 4px; }
+.sty-pv i { position: absolute; left: 0; top: 0; bottom: 0; width: 30%; border-right: 1px solid; }
+.sty-pv b { position: absolute; right: 10%; top: 12px; width: 34%; height: 14px; border-radius: 7px; }
+.sty-pv u { position: absolute; left: 38%; height: 5px; border-radius: 3px; opacity: .85; }
+.sty-pv u:nth-of-type(1) { top: 36px; width: 42%; }
+.sty-pv u:nth-of-type(2) { top: 46px; width: 30%; opacity: .6; }
+.sty-pv em { position: absolute; right: 8px; bottom: 8px; width: 16px; height: 16px; border-radius: 50%; }
+.sty-nm { font-weight: 600; font-size: 13.5px; color: var(--strong); display: flex; align-items: center; gap: 6px; }
+.sty-nm small { font-size: 11px; font-weight: 600; color: var(--accent); margin-left: auto; }
+.sty-nt { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.sty-sw { display: flex; flex-wrap: wrap; gap: 6px; }
+.sty-dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--bg); box-shadow: 0 0 0 1px var(--line-2); }
+.sty-dot.on { box-shadow: 0 0 0 2px var(--strong); }
+.sty-dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.reduce-motion .sty-tile { transition: none; }
+/* 1.18.1 app layouts (src/looks.mjs ui): each AI app's own shapes, and the icon strip or answer bubbles it uses. */
+:root[data-design="claude"][data-style] .uwrap.nrow > .msg-u { border-radius: var(--you-r, 16px); }
+:root[data-design="claude"][data-style] .composer.cl-box, :root[data-design="claude"][data-style] .dock .composer.cl-box { border-radius: var(--box-r, 20px); }
+:root[data-design="claude"][data-style] .side .navitem, :root[data-design="claude"][data-style] .side .item { border-radius: var(--nav-r, 8px); }
+:root[data-design="claude"][data-style] .msg-a .text { font-size: var(--read-size, 16.5px); }
+/* the icon strip (Grok Bot, Perplexity, Copilot): the places as icons, the chats under Chats */
+:root[data-design="claude"][data-side="rail"] .side { width: 76px; padding: 0 10px 10px; }
+:root[data-design="claude"][data-side="rail"] .cl-brand { justify-content: center; padding: 0; }
+:root[data-design="claude"][data-side="rail"] .cl-brand b,
+:root[data-design="claude"][data-side="rail"] .side .search,
+:root[data-design="claude"][data-side="rail"] .side #chat-list,
+:root[data-design="claude"][data-side="rail"] .cl-acct .cl-who,
+:root[data-design="claude"][data-side="rail"] .cl-acct > svg { display: none; }
+:root[data-design="claude"][data-side="rail"] .cl-new,
+:root[data-design="claude"][data-side="rail"] .side .navitem { font-size: 0; justify-content: center; gap: 0; padding: 11px 0; }
+:root[data-design="claude"][data-side="rail"] .side .navitem svg { width: 20px; height: 20px; }
+:root[data-design="claude"][data-side="rail"] .cl-places { flex: 1; gap: 4px; }
+:root[data-design="claude"][data-side="rail"] .cl-acct { justify-content: center; padding: 8px 0; }
+/* answers in bubbles (Grok Bot) */
+:root[data-design="claude"][data-answers="bubble"] .msg-a.nrow > .mbody { background: var(--panel); border-radius: var(--r, 16px); padding: 10px 16px; width: fit-content; max-width: 100%; }
+:root[data-design="claude"][data-answers="bubble"] .msg-a.nrow > .mbody > .who { margin-bottom: 2px; }
+/* Grok Bot's pill buttons (Share, Send) */
+:root[data-design="claude"][data-style="grokbot"] .btn.p, :root[data-design="claude"][data-style="grokbot"] .cl-send, :root[data-design="claude"][data-style="grokbot"] .tb { border-radius: 9999px; }
+/* 1.18.1 one-to-one (the owner, Dec 10: "make them a 1 to 1 with there app"): each app's side list width, send
+   button, message box edge, home line and answer spacing (src/looks.mjs ui). Claude keeps its own. */
+:root[data-design="claude"][data-style][data-side="full"] .side { width: var(--side-w, 288px); }
+:root[data-design="claude"][data-style] .cl-send { border-radius: var(--send-r, 9px); }
+:root[data-design="claude"][data-style] .composer.cl-box, :root[data-design="claude"][data-style] .dock .composer.cl-box { border-color: var(--box-border, var(--line-2)); box-shadow: var(--box-shadow, 0 4px 20px rgba(0, 0, 0, .12)); }
+:root[data-design="claude"][data-style] .cl-greet { font: 400 var(--greet-size, 38px)/1.2 var(--greet-font, var(--serif)); }
+:root[data-design="claude"][data-style]:not([data-style="claude"]) .cl-spark { display: none; }
+:root[data-design="claude"][data-style] .msg-a .text { line-height: var(--read-line, 1.65); }
+/* Gemini's coloured "Hello, name" */
+:root[data-design="claude"][data-greet="gradient"] .cl-greet { font-weight: 500; background: linear-gradient(74deg, #4285f4 0%, #9b72cb 25%, #d96570 50%, #d96570 60%, #9b72cb 80%, #4285f4 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* Perplexity: your question is the page's heading, not a bubble */
+:root[data-design="claude"][data-you="heading"] .uwrap.nrow { flex-direction: row; justify-content: flex-start; }
+:root[data-design="claude"][data-you="heading"] .uwrap.nrow > .cl-av.u { display: none; }
+:root[data-design="claude"][data-you="heading"] .uwrap.nrow > .msg-u { background: none; padding: 8px 0 0; max-width: 100%; font-size: 26px; line-height: 1.3; font-weight: 500; color: var(--strong); }
+:root[data-design="claude"][data-you="heading"] .uwrap.nrow > :not(.msg-u):not(.cl-av):not(.lbl) { justify-content: flex-start; }
