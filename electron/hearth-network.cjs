@@ -13,7 +13,8 @@
 // redirects, a timeout, a size cap):
 //   - its Hearth AI list (docs/AI-SHARE.md in hearth-os, protocol 1: GET http://<address>:8189/v1/hearth/ai);
 //   - if it has none, the AI servers on their usual ports: Ollama (11434), ComfyUI (8188), Kokoro-FastAPI (8880);
-//   - Ithil (Hearth AI, 47860: GET /v1/hello, no key needed to say hello).
+//   - Ithil (Hearth AI, 47860: GET /v1/hello with app: 'hearth-ai'; keyless: true means she lets this device in with
+//     no key, as one of the devices Hearth Link lists as his).
 // Nothing found is ever saved: his own settings (an address he typed, his device order) still win.
 const { execFile } = require('node:child_process');
 const hnet = require('./hearth-net.cjs');
@@ -133,7 +134,7 @@ async function probeServers(p, fetchImpl) {
 // Ithil (Hearth AI) on a device: { device, host, port, via } or null. Hello needs no key.
 async function probeIthil(p, fetchImpl) {
   const r = await ask(`http://${p.ip}:${PORTS.ithil}/v1/hello`, p.name, fetchImpl);
-  return r.ok && r.json?.app === 'hearth-ai' ? { device: p.name, host: p.ip, port: PORTS.ithil, via: p.via, name: typeof r.json.name === 'string' ? r.json.name.slice(0, 60) : 'Ithil' } : null;
+  return r.ok && r.json?.app === 'hearth-ai' ? { device: p.name, host: p.ip, port: PORTS.ithil, via: p.via, keyless: r.json.keyless === true, name: typeof r.json.name === 'string' ? r.json.name.slice(0, 60) : 'Ithil' } : null;
 }
 
 // What a scan says when there's nobody to ask: plain words, never a raw error.

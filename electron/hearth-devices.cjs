@@ -359,11 +359,12 @@ function createHearthDevices({ settings, secrets, fetchImpl = (...a) => fetch(..
   }
   const configured = () => Boolean(conf().url) || found;
   // What the last scan found, for the parts that connect by themselves (never saved):
-  // Ithil (Hearth AI) on one of his devices: { host, port, device, via } or null (the Hearth network first).
+  // Ithil (Hearth AI) on one of his devices: { host, port, device, via, keyless } or null (the Hearth network first, then
+  // one that lets this device in with no key).
   function foundIthil() {
     const list = lastScan?.ithil || [];
-    const x = list.find((i) => i.via === 'hearth') || list[0];
-    return x ? { host: x.host, port: x.port, device: x.device, via: x.via } : null;
+    const x = list.find((i) => i.via === 'hearth' && i.keyless) || list.find((i) => i.via === 'hearth') || list[0];
+    return x ? { host: x.host, port: x.port, device: x.device, via: x.via, keyless: x.keyless === true } : null;
   }
   // The best ComfyUI on his devices (his order, a gaming PC skipped like any picture job): { url, device, via } or null.
   function foundComfy() {

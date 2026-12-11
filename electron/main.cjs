@@ -1235,7 +1235,7 @@ function registerIpc() {
   handle('ithil:avatar', (o = {}) => ithilApi().avatar({ expression: String(o?.expression || ''), framing: o?.framing === 'full' ? 'full' : 'portrait' }));
   handle('ithil:watch', (on) => ithilApi().watch(on === true));
   handle('ithil:setKey', (key) => ithilApi().setKey(key === null ? null : String(key ?? '')));
-  handle('ithil:info', () => { const c = ithilApi().conn(); return { source: c.source, host: c.host, port: c.port, hasKey: ithilApi().hasKey(), hasFileKey: c.source === 'file' && Boolean(c.token), ...(c.source === 'network' ? { foundOn: c.device || c.host, via: c.via, ...(c.typed ? { typedHost: c.typed } : {}) } : {}) }; });
+  handle('ithil:info', () => { const c = ithilApi().conn(); return { source: c.source, host: c.host, port: c.port, hasKey: ithilApi().hasKey(), hasFileKey: c.source === 'file' && Boolean(c.token), ...(c.source === 'network' ? { foundOn: c.device || c.host, via: c.via, keyless: c.keyless === true, ...(c.typed ? { typedHost: c.typed } : {}) } : {}) }; });
   // "Make it sound human" (electron/humanizer.cjs) through the AI he picks, on its API path.
   handle('humanize:run', (q) => {
     const agent = String(q?.agent || '');

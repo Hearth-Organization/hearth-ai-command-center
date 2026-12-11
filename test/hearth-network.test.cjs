@@ -156,7 +156,7 @@ test('the scan finds the AI on his devices with no typing: Hearth AI lists, Olla
   assert.deepStrictEqual(ally.services.map((s) => [s.kind, s.engine, s.url]), [['chat', 'ollama', 'http://10.77.0.5:11434'], ['image', 'comfyui', 'http://10.77.0.5:8188'], ['voice', 'kokoro-fastapi', 'http://10.77.0.5:8880']]);
   assert.deepStrictEqual(ally.services[0].models, ['llama3.2:3b']);
   assert.deepStrictEqual(ally.services[2].voices, ['af_heart', 'am_adam']);
-  assert.deepStrictEqual(r.ithil, [{ device: 'chris-hearth', host: '10.77.0.2', port: 47860, via: 'hearth', name: 'Ithil' }], 'only a real Hearth AI counts');
+  assert.deepStrictEqual(r.ithil, [{ device: 'chris-hearth', host: '10.77.0.2', port: 47860, via: 'hearth', keyless: false, name: 'Ithil' }], 'only a real Hearth AI counts');
   assert.ok(!fetchImpl.asked.some((u) => u.startsWith('http://10.77.0.2:11434')), 'a device with a Hearth AI list isn\'t probed port by port');
   assert.ok(fetchImpl.asked.every((u) => /^http:\/\/10\.77\./.test(u)), 'only his devices are asked');
 });
@@ -189,7 +189,7 @@ test('Hearth devices: found on the Hearth network, with its state shown as it is
   assert.strictEqual(st.found, 'scan');
   assert.deepStrictEqual(st.network, SCAN.network);
   assert.strictEqual(st.devices[0].network, 'hearth');
-  assert.deepStrictEqual(h.foundIthil(), { host: '10.77.0.2', port: 47860, device: 'chris-hearth', via: 'hearth' }, 'the Hearth network first');
+  assert.deepStrictEqual(h.foundIthil(), { host: '10.77.0.2', port: 47860, device: 'chris-hearth', via: 'hearth', keyless: false }, 'the Hearth network first');
   assert.deepStrictEqual(st.ithil, h.foundIthil());
   assert.deepStrictEqual(h.foundComfy(), { url: 'http://10.77.0.2:8188', device: 'chris-hearth', via: 'hearth' });
   assert.strictEqual(JSON.stringify(settings), before, 'what was found is never written into his settings');
@@ -315,4 +315,45 @@ test('no Tailscale words left in what the window shows', () => {
   const lines = main.split('\n').filter((l) => /Tailscale/.test(l));
   assert.ok(lines.every((l) => /tailscale'|tailscaleCount|still on Tailscale|Tailscale \(until it moves|Tailscale's while a PC still has it/.test(l)), lines.join('\n'));
   assert.doesNotMatch(main, /ts\.net|100\.64\.0\.5/);
+});
+
+// ---------- Ithil with no key (hearth-ai feature/hearth-network: she lets in the devices Hearth Link lists as his) ----------
+test('Ithil keyless: found by the scan (hello says keyless), called with no key and no typing', async () => {
+  const fetchImpl = lanFetch({ 'http://10.77.0.2:47860/v1/hello': () => json({ app: 'hearth-ai', name: 'Ithil', keyless: true }), 'http://10.77.0.5:47860/v1/hello': () => json({ app: 'hearth-ai', name: 'Ithil' }) });
+  const r = await network.scan({ fetchImpl, execFileImpl: fakeExec() });
+  assert.deepStrictEqual(r.ithil.map((i) => [i.device, i.keyless]), [['chris-hearth', true], ['rog-ally', false]]);
+  const h = hd.createHearthDevices({ settings: () => ({}), secrets: { get: () => null, has: () => false }, scanImpl: async () => ({ ...r, ithil: [...r.ithil].reverse() }) });
+  await h.discover();
+  assert.deepStrictEqual(h.foundIthil(), { host: '10.77.0.2', port: 47860, device: 'chris-hearth', via: 'hearth', keyless: true }, 'the one that lets this device in comes first');
+  const seen = [];
+  const it = ithilLib.createIthil({ settings: () => ({}), secrets: keyStore(null), readFile: noFile, findHost: () => h.foundIthil(), fetchImpl: async (url, init) => { seen.push([url, init.headers.authorization]); return json(STATUS); } });
+  const st = await it.status({ fresh: true });
+  assert.strictEqual(st.online, true, st.message);
+  assert.deepStrictEqual([st.source, st.foundOn, st.keyless], ['network', 'chris-hearth', true]);
+  assert.deepStrictEqual(seen, [['http://10.77.0.2:47860/v1/status', undefined]], 'no key, no authorization header');
+  // Not keyless and no key saved: the live state says where she is and what's missing.
+  const locked = ithilLib.createIthil({ settings: () => ({}), secrets: keyStore(null), readFile: noFile, findHost: () => ({ host: '10.77.0.5', port: 47860, device: 'rog-ally', via: 'hearth', keyless: false }) });
+  const l = await locked.status({ fresh: true });
+  assert.strictEqual(l.kind, 'auth');
+  assert.match(l.message, /Found Ithil on rog-ally/);
+});
+
+test('Ithil keyless: a key or host he typed still wins and is never overwritten', async () => {
+  const settings = { host: '10.77.0.9', port: 47860 };
+  const before = JSON.stringify(settings);
+  const seen = [];
+  const it = ithilLib.createIthil({ settings: () => settings, secrets: keyStore('his-key'), readFile: noFile, findHost: () => ({ host: '10.77.0.2', port: 47860, device: 'chris-hearth', via: 'hearth', keyless: true }), fetchImpl: async (url, init) => { seen.push([url, init.headers.authorization]); return json(STATUS); } });
+  const st = await it.status({ fresh: true });
+  assert.strictEqual(st.source, 'settings');
+  assert.deepStrictEqual(seen, [['http://10.77.0.9:47860/v1/status', 'Bearer his-key']], 'his host and his key');
+  // His typed host is gone: the found keyless one is used, still with his key; his settings stay as typed.
+  const seen2 = [];
+  const it2 = ithilLib.createIthil({ settings: () => settings, secrets: keyStore('his-key'), readFile: noFile, findHost: () => ({ host: '10.77.0.2', port: 47860, device: 'chris-hearth', via: 'hearth', keyless: true }), fetchImpl: async (url, init) => { seen2.push([url, init.headers.authorization]); if (url.includes('10.77.0.9')) return refused(); return json(STATUS); } });
+  const s2 = await it2.status({ fresh: true });
+  assert.strictEqual(s2.online, true);
+  assert.deepStrictEqual(seen2[1], ['http://10.77.0.2:47860/v1/status', 'Bearer his-key']);
+  assert.strictEqual(JSON.stringify(settings), before);
+  // His typed host but no key: his setting wins over the keyless one found.
+  const it3 = ithilLib.createIthil({ settings: () => settings, secrets: keyStore(null), readFile: noFile, findHost: () => ({ host: '10.77.0.2', port: 47860, device: 'chris-hearth', via: 'hearth', keyless: true }), fetchImpl: async (url) => (url.includes('10.77.0.9') ? refused() : json(STATUS)) });
+  assert.strictEqual((await it3.status({ fresh: true })).online, false, 'a host he typed with no key saved stays his: it needs his key (the found one isn\'t swapped in for it)');
 });

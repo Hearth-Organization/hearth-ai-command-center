@@ -5,7 +5,8 @@
 // Dec 11, 2026 (the owner: "Ithil ai command center ect, all need to just auto connect"): with no host typed and no
 // connect.json on this PC, she is found by herself on his devices over the Hearth network (findHost, from the scan in
 // hearth-network.cjs); a host he typed that doesn't answer (an old Tailscale address) falls back to the one found,
-// for this run only. His typed host is never changed or cleared.
+// for this run only. His typed host is never changed or cleared. When her hello says keyless: true (Hearth AI lets in
+// the devices Hearth Link lists as his), she is called without a key; a key he saved is still sent.
 // When Hearth AI isn't running she is simply offline: nothing here ever fails the rest of the team.
 // Her hard limits are enforced inside Hearth AI; tasks that would cross them are also refused here, before she sees them.
 const fs = require('node:fs');
@@ -109,19 +110,19 @@ function createIthil({ settings = () => ({}), secrets = null, fetchImpl = (...a)
       return { host, port, token: typeof j.token === 'string' ? j.token.slice(0, 500) : '', source: 'file', name: str(j.name, 60) || 'Ithil' };
     } catch {
       const f = found();
-      if (f) return { host: f.host, port: f.port, token, source: 'network', device: str(f.device, 63), via: f.via === 'tailscale' ? 'tailscale' : 'hearth' };
+      if (f) return { host: f.host, port: f.port, token, source: 'network', device: str(f.device, 63), via: f.via === 'tailscale' ? 'tailscale' : 'hearth', keyless: f.keyless === true };
       return { host: '127.0.0.1', port: PORT, token: '', source: 'none' };
     }
   }
   const base = (c) => `http://${c.host}:${c.port}/v1`;
   // For the window: where she is reached now (source), and the device she was found on over the Hearth network.
-  const where = () => { const c = conn(); return c.source === 'network' ? { source: 'network', foundOn: c.device || c.host, via: c.via, ...(c.typed ? { typedHost: c.typed } : {}) } : { source: c.source }; };
+  const where = () => { const c = conn(); return c.source === 'network' ? { source: 'network', foundOn: c.device || c.host, via: c.via, keyless: c.keyless === true, ...(c.typed ? { typedHost: c.typed } : {}) } : { source: c.source }; };
   const client = (from) => String(from || 'AI Command Center').replace(/[^\w .'()-]/g, '').slice(0, 60) || 'AI Command Center';
 
   // One request. Kinds: offline (no answer), auth (401), off (403), busy (409), error.
   async function req(p, { method = 'GET', body, timeoutMs = T.status, signal, auth = true, from, raw = false, retried = false, moved = false } = {}) {
     const c = conn();
-    if (auth && !c.token) {
+    if (auth && !c.token && !c.keyless) {
       if (c.source === 'network') return fail(`Found Ithil on ${c.device || c.host} over the Hearth network. Paste her key once in Settings › Accounts › Ithil (Hearth AI): it's in Hearth AI › Settings › AI Command Center.`, 'auth');
       return fail(c.source === 'settings' ? 'Paste Ithil\'s key in Settings › Accounts › Ithil (Hearth AI).' : 'Hearth AI isn\'t on this PC and wasn\'t found on your other devices over the Hearth network. Start Hearth AI on your PC (with "Allow connections from my other devices" on) and she is found by herself.', c.source === 'none' ? 'offline' : 'auth');
     }
@@ -130,7 +131,7 @@ function createIthil({ settings = () => ({}), secrets = null, fetchImpl = (...a)
     try {
       res = await fetchImpl(`${base(c)}${p}`, {
         method, redirect: 'error', signal: sig,
-        headers: { accept: raw ? 'image/png' : 'application/json', 'x-client': client(from), ...(auth ? { authorization: `Bearer ${c.token}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}) },
+        headers: { accept: raw ? 'image/png' : 'application/json', 'x-client': client(from), ...(auth && c.token ? { authorization: `Bearer ${c.token}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}) },
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
     } catch (e) {
@@ -139,7 +140,7 @@ function createIthil({ settings = () => ({}), secrets = null, fetchImpl = (...a)
       if (!moved && c.source === 'settings') {
         const f = found();
         if (f && (f.host !== c.host || f.port !== c.port)) {
-          switched = { from: `${c.host}:${c.port}`, c: { host: f.host, port: f.port, source: 'network', device: str(f.device, 63), via: f.via === 'tailscale' ? 'tailscale' : 'hearth', typed: `${c.host}:${c.port}` } };
+          switched = { from: `${c.host}:${c.port}`, c: { host: f.host, port: f.port, source: 'network', device: str(f.device, 63), via: f.via === 'tailscale' ? 'tailscale' : 'hearth', keyless: f.keyless === true, typed: `${c.host}:${c.port}` } };
           return req(p, { method, body, timeoutMs, signal, auth, from, raw, retried, moved: true });
         }
       }
@@ -289,8 +290,8 @@ function createIthil({ settings = () => ({}), secrets = null, fetchImpl = (...a)
       const c = conn();
       ctl = new AbortController();
       try {
-        if (!c.token) throw new Error('no key');
-        const res = await fetchImpl(`${base(c)}/events`, { redirect: 'error', signal: ctl.signal, headers: { accept: 'text/event-stream', authorization: `Bearer ${c.token}`, 'x-client': 'AI Command Center' } });
+        if (!c.token && !c.keyless) throw new Error('no key');
+        const res = await fetchImpl(`${base(c)}/events`, { redirect: 'error', signal: ctl.signal, headers: { accept: 'text/event-stream', ...(c.token ? { authorization: `Bearer ${c.token}` } : {}), 'x-client': 'AI Command Center' } });
         if (!res.ok || !res.body) throw new Error(`status ${res.status}`);
         wait = 2000;
         let buf = '';
