@@ -11,6 +11,7 @@ import './vendor/highlight/github-dark.min.css';
 import { AGENTS, COLORS, TEAMMATE_IDS, UNFILTERED, MORE_IDS, MAKERS, BRIDGE, MORE_GROUPS, aliasOf } from './registry.mjs';
 import { icon } from './icons.mjs';
 import { tokensToCss, pickMode } from './theme.mjs';
+import { STYLES, STYLE_IDS, STYLE_GROUPS, ACCENTS, styleOf, modeFor, styleCss } from './looks.mjs';
 import { autoTitle, moveInGroup, dropInGroup } from './chats.mjs';
 import { groupChats, repoHint, greeting, fmtBytes, ago } from './app/groups.mjs';
 import { groupSteps } from './app/steps.mjs';
@@ -99,6 +100,8 @@ const DESIGNS = ['claude', 'adwaita', 'hologram', 'classic'];
 // The owner, Nov 22: "By default i want it to look like the claude app, and only the claude app": one look.
 const designOf = () => 'claude';
 const isClaude = () => designOf() === 'claude';
+// 3.16 Styles: colours on top of the Claude app layout (src/looks.mjs).
+const styleIdOf = (s = S.settings) => (STYLE_IDS.includes(s.style) ? s.style : 'claude');
 // Who's switched off in this chat (the team picker's switches; kept with the chat, never in settings).
 const offIn = (R) => (R ? R.sessions?._off || [] : S.homeOff || []);
 
@@ -1398,9 +1401,29 @@ function teamPickClaude(p) {
     ${S.clSolo ? `<div class="wa-grid">${on.map((a) => `<button class="wa ${S.mode === a ? 'on' : ''}" data-a="set-mode" data-v="${a}">${mono(a, 'sm')}<span>${esc(aiName(a))}</span></button>`).join('')}<button class="wa ${S.mode === 'team' ? 'on' : ''}" data-a="set-mode" data-v="team">${icon('users', 'sm')}<span>Whole team</span></button></div>` : ''}
     <button class="it" data-a="team-check-go">${icon('check', 'sm')}Test team<small>a check word from every teammate</small></button></div>`;
 }
+// 3.16 Pick a style (command-center/mockups/2026-12-10-new-looks, look-3): a tile per style, then accent.
+function styleTile(st, on, mode) {
+  const c = st[modeFor(st.id, mode)];
+  return `<button class="sty-tile ${on ? 'on' : ''}" data-a="style-pick" data-v="${st.id}" aria-pressed="${on}" title="${esc(st.note)}">
+    <span class="sty-pv" style="background:${c.bg};border-color:${c.line}"><i style="background:${c.side};border-color:${c.line}"></i><b style="background:${c.bubble}"></b><u style="background:${c.text}"></u><u style="background:${c.muted}"></u><em style="background:${c.accent}"></em></span>
+    <span class="sty-nm">${esc(st.name)}${on ? '<small>In use</small>' : ''}</span><span class="sty-nt">${esc(st.note)}</span></button>`;
+}
+function stylePicker(s) {
+  const cur = styleIdOf(s);
+  const mode = document.documentElement.dataset.mode === 'light' ? 'light' : 'dark';
+  const acc = ACCENTS[s.styleAccent] ? s.styleAccent : 'style';
+  const own = styleOf(cur)[modeFor(cur, mode)].accent;
+  const sw = [['style', own, 'The style\'s own'], ...Object.entries(ACCENTS).map(([k, v]) => [k, v, k[0].toUpperCase() + k.slice(1)])];
+  const lost = cur === 'classic' && !S.theme.found;
+  return `<div class="box sty-box"><h3>Style</h3>
+    ${STYLE_GROUPS.map((g) => `<div class="sty-grp">${esc(g)}</div><div class="sty-grid">${STYLES.filter((x) => x.group === g).map((x) => styleTile(x, x.id === cur, mode)).join('')}</div>`).join('')}
+    ${lost ? '<div class="note sub">Hearth OS\'s colours weren\'t found on this PC, so this shows the first Hearth look instead. <button class="mini" data-a="style-pick" data-v="claude">Use Claude</button></div>' : ''}
+    ${styleOf(cur).light ? '' : '<div class="note sub">This style is dark only, so Colour mode doesn\'t change it.</div>'}
+    <div class="srow">Accent colour<span class="d">buttons, links and the send button</span><span class="grow"></span><span class="sty-sw">${sw.map(([k, v, l]) => `<button class="sty-dot ${acc === k ? 'on' : ''}" data-a="style-accent" data-v="${k}" style="background:${v}" title="${esc(l)}" aria-label="${esc(l)}" aria-pressed="${acc === k}"></button>`).join('')}</span></div></div>`;
+}
 function lookClaudeRows(s) {
   const seg = (a, cur, list) => list.map(([v, l]) => `<button class="seg ${cur === v ? 'on' : ''}" data-a="${a}" data-v="${v}">${l}</button>`).join('');
-  return `${row('Colour mode', 'Light, dark, or the same as Hearth OS', seg('theme', ['hearth', 'system'].includes(s.theme) ? 'hearth' : s.theme, [['light', 'Light'], ['dark', 'Dark'], ['hearth', 'Match Hearth']]))}
+  return `${row('Colour mode', 'Light, dark, the same as your PC, or the same as Hearth OS', seg('theme', ['hearth', 'dark', 'light', 'system'].includes(s.theme) ? s.theme : 'hearth', [['light', 'Light'], ['dark', 'Dark'], ['system', 'Follow my PC'], ['hearth', 'Match Hearth']]))}
     ${row('Chat font', 'The font answers are written in', seg('chat-font', s.chatFont || 'serif', [['serif', 'Serif'], ['sans', 'Sans'], ['dyslexic', 'Dyslexic friendly']]))}
     ${row('Send with Enter', 'Off: Enter makes a new line and Ctrl+Enter sends', tog(s.sendOnEnter !== false, 'send-enter'))}
     ${row('Cores in the message box', 'The team\'s little cores beside “Team”', tog(s.composerCores !== false, 'composer-cores'))}
@@ -2844,7 +2867,7 @@ function section(k) {
     const holo = design === 'hologram';
     const ACC = [['blue', 'Blue'], ['teal', 'Teal'], ['green', 'Green'], ['yellow', 'Yellow'], ['orange', 'Orange'], ['red', 'Red'], ['pink', 'Pink'], ['purple', 'Purple'], ['slate', 'Slate']];
     // 3.12 (settings-7): Look: Style, Accent colour, Text size.
-    return `<h1>Appearance</h1><div class="box"><h3>Look</h3>
+    return `<h1>Appearance</h1>${stylePicker(s)}<div class="box"><h3>Look</h3>
       ${lookClaudeRows(s)}
       <div class="srow" ${design === 'claude' ? 'hidden' : ''}>Accent colour<span class="d"></span><span class="grow"></span><select data-a="accent-pick" ${design !== 'adwaita' ? 'disabled' : ''}>${ACC.map(([v, l]) => `<option value="${v}" ${(s.accent || 'blue') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       ${['classic', 'claude'].includes(design) ? '' : '<div class="note sub">Theme and your Hearth OS colours apply when Style is Classic.</div>'}
@@ -3378,11 +3401,16 @@ function applyTheme() {
   document.documentElement.dataset.chatfont = ['sans', 'dyslexic'].includes(S.settings.chatFont) ? S.settings.chatFont : 'serif';
   document.documentElement.dataset.accent = S.settings.accent || 'blue';
   // The Claude app look follows Colour mode like Classic, with its own colours (Hearth's tokens only in Classic).
-  const follow = design === 'classic' && S.settings.theme === 'hearth' && S.theme.found;
-  document.documentElement.dataset.mode = holo ? 'dark' : pickMode(S.settings.theme, { ...S.theme, systemDark });
+  // 3.16: the picked Style's colours; "Follow my Hearth look" uses Hearth OS's own colours when it can find them.
+  const style = styleIdOf();
+  const follow = style === 'classic' && S.theme.found;
+  const mode = holo ? 'dark' : modeFor(style, pickMode(S.settings.theme, { ...S.theme, systemDark }));
+  document.documentElement.dataset.mode = mode;
+  document.documentElement.dataset.style = style;
   document.documentElement.classList.toggle('reduce-motion', S.settings.reduceMotion === true);
   const set = (id, css) => { let el = document.getElementById(id); if (!el) { el = document.createElement('style'); el.id = id; document.head.appendChild(el); } el.textContent = css; };
-  set('hearth-tokens', follow ? tokensToCss(S.theme.tokens) : '');
+  set('hearth-style', follow ? '' : styleCss(style, mode, S.settings.styleAccent || 'style'));
+  set('hearth-tokens', follow ? tokensToCss(S.theme.tokens).replace(':root:root', ':root:root:root:root:root') : '');
   set('hearth-css', follow ? S.theme.css || '' : '');
 }
 
@@ -3911,6 +3939,9 @@ document.addEventListener('click', async (ev) => {
     case 'fit-screen': await setSettings({ fitScreen: S.settings.fitScreen !== true }); S.screen = (await call('screenInfo')) || S.screen; return render();
     case 'reduce-motion': return setSettings({ reduceMotion: !S.settings.reduceMotion });
     case 'chat-font': return setSettings({ chatFont: d.v });
+    // 3.16: picking a style also picks its answer font (serif or sans), unless he chose the dyslexia-friendly one.
+    case 'style-pick': { const st = styleOf(d.v); return setSettings(S.settings.chatFont === 'dyslexic' ? { style: st.id } : { style: st.id, chatFont: st.read }); }
+    case 'style-accent': return setSettings({ styleAccent: d.v });
     case 'send-enter': return setSettings({ sendOnEnter: S.settings.sendOnEnter === false });
     case 'composer-cores': return setSettings({ composerCores: S.settings.composerCores === false });
     case 'go-set': S.view = 'settings'; S.pane = null; S.pop = null; S.tab = d.t || 'team'; render(true); return loadSection(S.tab);

@@ -1,0 +1,73 @@
+// 3.16 Styles: a style for each AI app, Hearth's new looks and the ones from before (the owner, Dec 10).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { STYLES, STYLE_IDS, STYLE_GROUPS, ACCENTS, styleCss, modeFor, styleOf } from '../src/looks.mjs';
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+const main = read('src/main.js');
+const mainCjs = read('electron/main.cjs');
+
+test('every style he asked for is there: the current one, the AI apps, Nyarch and the ones from before', () => {
+  for (const id of ['claude', 'chatgpt', 'grok', 'gemini', 'perplexity', 'deepseek', 'lechat', 'copilot', 'nyarch', 'hologram', 'dark', 'classic', 'hearth', 'futuristic', 'board']) assert.ok(STYLE_IDS.includes(id), id);
+  assert.equal(new Set(STYLE_IDS).size, STYLE_IDS.length);
+  for (const s of STYLES) assert.ok(STYLE_GROUPS.includes(s.group), s.id);
+});
+
+test('the settings file only keeps a real style, Claude unless he picks another, and the list matches', () => {
+  const list = mainCjs.match(/const STYLES = \[([^\]]+)\]/)[1].split(',').map((x) => x.trim().replace(/'/g, ''));
+  assert.deepEqual(list, STYLE_IDS);
+  assert.match(mainCjs, /style: STYLES\.includes\(s\.style\) \? s\.style : 'claude'/);
+  assert.match(mainCjs, /styleAccent: \[[^\]]+\]\.includes\(s\.styleAccent\) \? s\.styleAccent : 'style'/);
+  for (const k of Object.keys(ACCENTS)) assert.ok(mainCjs.includes(`'${k}'`), k);
+});
+
+test('a style only changes when he picks one', () => {
+  assert.match(main, /case 'style-pick': \{ const st = styleOf\(d\.v\); return setSettings\(/);
+  assert.match(main, /case 'style-accent': return setSettings\(\{ styleAccent: d\.v \}\)/);
+  assert.equal((main.match(/setSettings\(\{ ?style:/g) || []).length, 0, 'no other place sets the style');
+  assert.equal((main.match(/\bstyle: st\.id/g) || []).length, 2, 'only the style picker');
+});
+
+test('every style has full colours in both modes (or says it is dark only), and makes CSS', () => {
+  const hex = /^#[0-9a-f]{6}$/i;
+  for (const s of STYLES) {
+    for (const m of ['dark', 'light']) {
+      const c = s[m];
+      if (m === 'light' && c === null) { assert.equal(modeFor(s.id, 'light'), 'dark'); continue; }
+      for (const k of ['bg', 'side', 'panel', 'line', 'text', 'muted', 'accent', 'ink', 'bubble']) assert.match(c[k], hex, `${s.id} ${m} ${k}`);
+      if (s.id !== 'claude') assert.match(styleCss(s.id, m), /^:root:root:root:root \{ --bg: #/);
+    }
+  }
+  assert.equal(styleCss('claude', 'dark'), '', 'Claude is the stylesheet\'s own look');
+  assert.match(styleCss('claude', 'dark', 'teal'), /--accent: #2190a4/);
+  assert.equal(styleOf('nope').id, 'claude');
+});
+
+test('text stays readable: enough contrast between each style\'s text and its page', () => {
+  const lum = (h) => { const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  for (const s of STYLES) for (const m of ['dark', 'light']) {
+    const c = s[m]; if (!c) continue;
+    assert.ok(ratio(c.text, c.bg) >= 7, `${s.id} ${m} text`);
+    assert.ok(ratio(c.muted, c.bg) >= 4.5, `${s.id} ${m} muted`);
+    assert.ok(ratio(c.ink, c.accent) >= 3, `${s.id} ${m} button text`);
+  }
+});
+
+test('no other app\'s logo or pictures: the styles are colours only', () => {
+  const src = read('src/looks.mjs');
+  assert.doesNotMatch(src, /url\(|<svg|\.png|\.svg/);
+  const css = read('src/styles.css');
+  assert.doesNotMatch(css.slice(css.indexOf('3.16: Pick a style')), /url\(/);
+});
+
+test('the picker is in Settings › Appearance, every tile and swatch does something, and the checklist is in the repo', () => {
+  assert.match(main, /<h1>Appearance<\/h1>\$\{stylePicker\(s\)\}/);
+  assert.match(main, /data-a="style-pick" data-v="\$\{st\.id\}"/);
+  assert.match(main, /data-a="style-accent" data-v="\$\{k\}"/);
+  assert.match(main, /set\('hearth-style', follow \? '' : styleCss\(style, mode/);
+  const list = read('docs/mockups/checklists/styles.md');
+  for (const s of STYLES) assert.ok(list.includes(s.name), s.name);
+  assert.doesNotMatch(list, /- \[ \]/);
+});
