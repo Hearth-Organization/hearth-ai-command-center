@@ -18,6 +18,9 @@ export const STYLES = [
   { id: 'grok', group: 'AI apps', name: 'Grok', note: 'Pure black, sharp white text', read: 'sans', r: 14,
     dark: P('#000000', '#0b0b0b', '#141414', '#262626', '#f5f5f5', '#a1a1a1', '#ffffff', '#000000', '#1c1c1c'),
     light: P('#fdfdfd', '#f4f4f4', '#ffffff', '#e2e2e2', '#0f0f0f', '#6b6b6b', '#0f0f0f', '#ffffff', '#efefef') },
+  { id: 'grokbot', group: 'AI apps', name: 'Grok Bot', note: 'The Grok Bot app: warm white, pill buttons, an orange glow', read: 'sans', r: 24, aura: '#ff6a3d',
+    dark: P('#0b0b0b', '#141414', '#181818', '#2a2a2a', '#f4f4f4', '#a3a3a3', '#ffffff', '#050505', '#1f1f1f'),
+    light: P('#fcfcfc', '#f4f4f3', '#ffffff', '#e6e6e4', '#050505', '#636363', '#050505', '#ffffff', '#f1f1f0') },
   { id: 'gemini', group: 'AI apps', name: 'Gemini', note: 'Soft charcoal and Google blue', read: 'sans', r: 18,
     dark: P('#131314', '#1e1f20', '#1e1f20', '#2d2f31', '#e3e3e3', '#a8abae', '#8ab4f8', '#131314', '#282a2c'),
     light: P('#ffffff', '#f0f4f9', '#ffffff', '#dde3ea', '#1f1f1f', '#5f6368', '#0b57d0', '#ffffff', '#e9eef6') },
@@ -88,6 +91,8 @@ export function styleCss(id, mode, accent = 'style') {
       `--cl-bubble: ${c.bubble}`, `--cl-card: ${c.panel}`, `--cl-code: ${mix(c.bg, dark ? '#000000' : c.side, 75)}`,
       `color-scheme: ${m}`);
     if (Number.isFinite(st.r)) d.push(`--r: ${st.r}px`);
+    // Grok Bot's soft glow at the bottom of the page (a colour, never a picture).
+    if (st.aura && HEX.test(st.aura)) d.push(`--aura: ${mix(st.aura, 'transparent', dark ? 22 : 16)}`);
   }
   if (acc) {
     const base = dark ? '#ffffff' : '#000000';

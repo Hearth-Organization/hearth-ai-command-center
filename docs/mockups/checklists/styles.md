@@ -26,6 +26,7 @@ Screenshots: `1.18.1-*.png` on the `ci/screenshots-out` branch.
 ## Every style (the owner, Dec 10)
 - [x] ChatGPT — src/looks.mjs: "id: 'chatgpt'" (screenshot 1.18.1-02-chatgpt.png)
 - [x] Grok — src/looks.mjs: "id: 'grok'"
+- [x] Grok Bot (the Grok Bot app: warm white, pill buttons, an orange glow; asked for Dec 10) — src/looks.mjs: "id: 'grokbot'"
 - [x] Gemini — src/looks.mjs: "id: 'gemini'"
 - [x] Perplexity — src/looks.mjs: "id: 'perplexity'"
 - [x] DeepSeek — src/looks.mjs: "id: 'deepseek'"

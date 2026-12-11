@@ -51,7 +51,7 @@ const API_ONLY = ['perplexity', 'deepseek', ...more.KEYED.filter((a) => a !== 'k
 const TEXT_SIZES = [67, 75, 80, 90, 100, 115, 130, 150];
 const THEMES = ['hearth', 'dark', 'light', 'system'];
 // 1.18.1: the same ids as src/looks.mjs STYLE_IDS (test/styles.test.mjs keeps them in step).
-const STYLES = ['claude', 'chatgpt', 'grok', 'gemini', 'perplexity', 'deepseek', 'lechat', 'copilot', 'hearth', 'futuristic', 'board', 'nyarch', 'hologram', 'dark', 'classic'];
+const STYLES = ['claude', 'chatgpt', 'grok', 'grokbot', 'gemini', 'perplexity', 'deepseek', 'lechat', 'copilot', 'hearth', 'futuristic', 'board', 'nyarch', 'hologram', 'dark', 'classic'];
 
 // 3.14: start with the password store the keys were saved in, whatever the desktop (electron/keyring-store.cjs).
 const keyringStore = require('./keyring-store.cjs');

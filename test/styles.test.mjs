@@ -9,7 +9,7 @@ const main = read('src/main.js');
 const mainCjs = read('electron/main.cjs');
 
 test('every style he asked for is there: the current one, the AI apps, Nyarch and the ones from before', () => {
-  for (const id of ['claude', 'chatgpt', 'grok', 'gemini', 'perplexity', 'deepseek', 'lechat', 'copilot', 'nyarch', 'hologram', 'dark', 'classic', 'hearth', 'futuristic', 'board']) assert.ok(STYLE_IDS.includes(id), id);
+  for (const id of ['claude', 'chatgpt', 'grok', 'grokbot', 'gemini', 'perplexity', 'deepseek', 'lechat', 'copilot', 'nyarch', 'hologram', 'dark', 'classic', 'hearth', 'futuristic', 'board']) assert.ok(STYLE_IDS.includes(id), id);
   assert.equal(new Set(STYLE_IDS).size, STYLE_IDS.length);
   for (const s of STYLES) assert.ok(STYLE_GROUPS.includes(s.group), s.id);
 });
