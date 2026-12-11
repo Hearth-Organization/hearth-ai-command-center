@@ -26,7 +26,8 @@ Screenshots: `1.18.1-*.png` on the `ci/screenshots-out` branch.
 ## Every style (the owner, Dec 10)
 - [x] ChatGPT — src/looks.mjs: "id: 'chatgpt'" (screenshot 1.18.1-02-chatgpt.png)
 - [x] Grok — src/looks.mjs: "id: 'grok'"
-- [x] Grok Bot (the Grok Bot app: warm white, pill buttons, an orange glow; asked for Dec 10) — src/looks.mjs: "id: 'grokbot'"
+- [x] Grok Bot (the Grok Bot app from his screenshot: an icon strip, answers in bubbles, pill buttons) — src/looks.mjs: "id: 'grokbot'"
+- [x] Each AI app style looks like its app (the owner, Dec 10: "i want a app look alike style from Claude GPT Grokbot ect"): its side list or icon strip, answers plain or in bubbles, its own corners for your message, the message box and the side list, its answer text size — src/looks.mjs: "export const UI"; src/styles.css: "1.18.1 app layouts"
 - [x] Gemini — src/looks.mjs: "id: 'gemini'"
 - [x] Perplexity — src/looks.mjs: "id: 'perplexity'"
 - [x] DeepSeek — src/looks.mjs: "id: 'deepseek'"

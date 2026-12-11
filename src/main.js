@@ -11,7 +11,7 @@ import './vendor/highlight/github-dark.min.css';
 import { AGENTS, COLORS, TEAMMATE_IDS, UNFILTERED, MORE_IDS, MAKERS, BRIDGE, MORE_GROUPS, aliasOf } from './registry.mjs';
 import { icon } from './icons.mjs';
 import { tokensToCss, pickMode } from './theme.mjs';
-import { STYLES, STYLE_IDS, STYLE_GROUPS, ACCENTS, styleOf, modeFor, styleCss } from './looks.mjs';
+import { STYLES, STYLE_IDS, STYLE_GROUPS, ACCENTS, styleOf, modeFor, styleCss, uiOf } from './looks.mjs';
 import { autoTitle, moveInGroup, dropInGroup } from './chats.mjs';
 import { groupChats, repoHint, greeting, fmtBytes, ago } from './app/groups.mjs';
 import { groupSteps } from './app/steps.mjs';
@@ -1338,8 +1338,8 @@ function sideClaude(groups, item, hidden, working) {
   const rest = groups.filter((g) => g.key !== 'pinned').flatMap((g) => g.items);
   const nm = ownerName();
   return `<div class="cl-brand"><b>Command Center</b><button class="ib ghost" data-a="side-toggle" title="Hide the sidebar" aria-label="Hide the sidebar">${icon('panel', 'sm')}</button></div>
-    <button class="cl-new" data-a="new-chat"><span class="cl-plus">${icon('plus', 'sm')}</span>New chat</button>
-    <nav class="cl-places">${CLAUDE_PLACES.map(([k, ic, label, a, on, t]) => `<button class="navitem ${on() ? 'on' : ''}" data-a="${a}" data-k="${k}" ${t ? `data-t="${t}"` : ''}>${icon(ic, 'sm')}${esc(label)}</button>`).join('')}
+    <button class="cl-new" data-a="new-chat" title="New chat"><span class="cl-plus">${icon('plus', 'sm')}</span>New chat</button>
+    <nav class="cl-places">${CLAUDE_PLACES.map(([k, ic, label, a, on, t]) => `<button class="navitem ${on() ? 'on' : ''}" data-a="${a}" data-k="${k}" ${t ? `data-t="${t}"` : ''} title="${esc(label)}">${icon(ic, 'sm')}${esc(label)}</button>`).join('')}
       <button class="navitem" data-a="temp-chat" title="Nothing is saved: no chat file, no history, no memory">${icon('eyeoff', 'sm')}Temporary chat</button></nav>
     <label class="search">${icon('search', 'sm')}<input id="chat-search" placeholder="Search chats" value="${esc(S.search)}" aria-label="Search chats"></label>
     <div class="list" id="chat-list">
@@ -3407,6 +3407,10 @@ function applyTheme() {
   const mode = holo ? 'dark' : modeFor(style, pickMode(S.settings.theme, { ...S.theme, systemDark }));
   document.documentElement.dataset.mode = mode;
   document.documentElement.dataset.style = style;
+  // The app's layout: an icon strip instead of the side list, answers in bubbles (src/looks.mjs ui).
+  const ui = uiOf(style);
+  document.documentElement.dataset.side = ui.side;
+  document.documentElement.dataset.answers = ui.answers;
   document.documentElement.classList.toggle('reduce-motion', S.settings.reduceMotion === true);
   const set = (id, css) => { let el = document.getElementById(id); if (!el) { el = document.createElement('style'); el.id = id; document.head.appendChild(el); } el.textContent = css; };
   set('hearth-style', follow ? '' : styleCss(style, mode, S.settings.styleAccent || 'style'));

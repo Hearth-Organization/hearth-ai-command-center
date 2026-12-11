@@ -276,6 +276,8 @@ const SHOTS = [
   { file: '1.18.1-04-grok.png', opts: { ...CL, open: 'c0000000001', style: 'grok' }, wait: 900, expect: ['Reply to the team…'], selector: ['.cl-box'] },
   { file: '1.18.1-04b-grokbot.png', opts: { ...CL, open: 'c0000000001', style: 'grokbot' }, wait: 900, expect: ['Reply to the team…'], selector: ['.cl-box'] },
   { file: '1.18.1-04c-grokbot-light.png', opts: { ...CL, open: 'c0000000001', style: 'grokbot', light: true }, wait: 900, expect: ['Reply to the team…'], selector: ['.cl-box'] },
+  { file: '1.18.1-04d-grokbot-home.png', opts: { ...CL, style: 'grokbot' }, wait: 700, expect: ['New chat'], selector: ['.cl-new'] },
+  { file: '1.18.1-10b-copilot-home.png', opts: { ...CL, style: 'copilot' }, wait: 700, expect: ['New chat'], selector: ['.cl-new'] },
   { file: '1.18.1-05-gemini.png', opts: { ...CL, open: 'c0000000001', style: 'gemini' }, wait: 900, expect: ['Reply to the team…'], selector: ['.cl-box'] },
   { file: '1.18.1-06-gemini-light.png', opts: { ...CL, open: 'c0000000001', style: 'gemini', light: true }, wait: 900, expect: ['Reply to the team…'], selector: ['.cl-box'] },
   { file: '1.18.1-07-perplexity.png', opts: { ...CL, open: 'c0000000001', style: 'perplexity' }, wait: 900, expect: ['Reply to the team…'], selector: ['.cl-box'] },

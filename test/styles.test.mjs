@@ -77,3 +77,24 @@ test('the picker is in Settings › Appearance, every tile and swatch does somet
   for (const s of STYLES) assert.ok(list.includes(s.name), s.name);
   assert.doesNotMatch(list, /- \[ \]/);
 });
+
+test('each AI app style looks like its app: the side strip, answer bubbles and its own shapes (the owner, Dec 10)', async () => {
+  const { uiOf, UI } = await import('../src/looks.mjs');
+  assert.deepEqual(uiOf('claude'), UI, 'Claude keeps the look it has');
+  assert.equal(uiOf('grokbot').side, 'rail', 'Grok Bot: the icon strip from his screenshot');
+  assert.equal(uiOf('grokbot').answers, 'bubble', 'Grok Bot: answers in bubbles');
+  for (const id of ['chatgpt', 'grok', 'grokbot', 'gemini', 'perplexity', 'deepseek', 'lechat', 'copilot']) {
+    const u = uiOf(id);
+    assert.ok(['full', 'rail'].includes(u.side) && ['plain', 'bubble'].includes(u.answers), id);
+    assert.notDeepEqual(u, UI, `${id} has its own shapes`);
+    assert.match(styleCss(id, 'dark'), /--you-r: \d+px; --box-r: \d+px; --nav-r: \d+px; --read-size: [\d.]+px/);
+  }
+  const css = read('src/styles.css');
+  assert.match(main, /document\.documentElement\.dataset\.side = ui\.side;/);
+  assert.match(main, /dataset\.answers = ui\.answers;/);
+  // In the strip every place keeps a name to hover, and the chats stay under Chats.
+  assert.match(main, /data-k="\$\{k\}" \$\{t \? `data-t="\$\{t\}"` : ''\} title="\$\{esc\(label\)\}">/);
+  assert.match(main, /<button class="cl-new" data-a="new-chat" title="New chat">/);
+  assert.match(css, /:root\[data-design="claude"\]\[data-side="rail"\] \.side \{ width: 76px;/);
+  assert.match(css, /:root\[data-design="claude"\]\[data-answers="bubble"\] \.msg-a\.nrow > \.mbody \{ background: var\(--panel\);/);
+});

@@ -12,28 +12,28 @@ export const STYLES = [
   { id: 'claude', group: 'AI apps', name: 'Claude', note: 'Warm paper and clay, answers in a serif (now)', read: 'serif',
     dark: P('#262624', '#1f1e1d', '#30302e', '#3e3e38', '#e8e6dc', '#b0aea5', '#d97757', '#ffffff', '#393937'),
     light: P('#faf9f5', '#f5f4ee', '#ffffff', '#e5e2d8', '#3d3929', '#6b6758', '#c96442', '#ffffff', '#f0eee6') },
-  { id: 'chatgpt', group: 'AI apps', name: 'ChatGPT', note: 'Plain greys, black and white buttons', read: 'sans', r: 16,
+  { id: 'chatgpt', group: 'AI apps', ui: { side: 'full', answers: 'plain', you: 18, box: 28, nav: 10, size: 16 }, name: 'ChatGPT', note: 'Plain greys, black and white buttons', read: 'sans', r: 16,
     dark: P('#212121', '#171717', '#2f2f2f', '#383838', '#ececec', '#b4b4b4', '#f9f9f9', '#0d0d0d', '#303030'),
     light: P('#ffffff', '#f9f9f9', '#ffffff', '#e5e5e5', '#0d0d0d', '#5d5d5d', '#0d0d0d', '#ffffff', '#f4f4f4') },
-  { id: 'grok', group: 'AI apps', name: 'Grok', note: 'Pure black, sharp white text', read: 'sans', r: 14,
+  { id: 'grok', group: 'AI apps', ui: { side: 'full', answers: 'plain', you: 24, box: 24, nav: 999, size: 16 }, name: 'Grok', note: 'Pure black, sharp white text', read: 'sans', r: 14,
     dark: P('#000000', '#0b0b0b', '#141414', '#262626', '#f5f5f5', '#a1a1a1', '#ffffff', '#000000', '#1c1c1c'),
     light: P('#fdfdfd', '#f4f4f4', '#ffffff', '#e2e2e2', '#0f0f0f', '#6b6b6b', '#0f0f0f', '#ffffff', '#efefef') },
-  { id: 'grokbot', group: 'AI apps', name: 'Grok Bot', note: 'The Grok Bot app: warm white, pill buttons, an orange glow', read: 'sans', r: 24, aura: '#ff6a3d',
-    dark: P('#0b0b0b', '#141414', '#181818', '#2a2a2a', '#f4f4f4', '#a3a3a3', '#ffffff', '#050505', '#1f1f1f'),
+  { id: 'grokbot', group: 'AI apps', ui: { side: 'rail', answers: 'bubble', you: 18, box: 20, nav: 12, size: 15.5 }, name: 'Grok Bot', note: 'The Grok Bot app: an icon strip, answers in bubbles', read: 'sans', r: 16,
+    dark: P('#121212', '#0e0e0e', '#1f1f1f', '#2a2a2a', '#f1f1f1', '#a7a7a7', '#f5f5f5', '#121212', '#3b3b3b'),
     light: P('#fcfcfc', '#f4f4f3', '#ffffff', '#e6e6e4', '#050505', '#636363', '#050505', '#ffffff', '#f1f1f0') },
-  { id: 'gemini', group: 'AI apps', name: 'Gemini', note: 'Soft charcoal and Google blue', read: 'sans', r: 18,
+  { id: 'gemini', group: 'AI apps', ui: { side: 'full', answers: 'plain', you: 24, box: 32, nav: 999, size: 16 }, name: 'Gemini', note: 'Soft charcoal and Google blue', read: 'sans', r: 18,
     dark: P('#131314', '#1e1f20', '#1e1f20', '#2d2f31', '#e3e3e3', '#a8abae', '#8ab4f8', '#131314', '#282a2c'),
     light: P('#ffffff', '#f0f4f9', '#ffffff', '#dde3ea', '#1f1f1f', '#5f6368', '#0b57d0', '#ffffff', '#e9eef6') },
-  { id: 'perplexity', group: 'AI apps', name: 'Perplexity', note: 'Off-black and teal', read: 'sans', r: 10,
+  { id: 'perplexity', group: 'AI apps', ui: { side: 'rail', answers: 'plain', you: 12, box: 12, nav: 8, size: 16 }, name: 'Perplexity', note: 'Off-black and teal', read: 'sans', r: 10,
     dark: P('#191a1a', '#202222', '#202222', '#2f3232', '#e8e8e6', '#a1a1a0', '#20b8cd', '#0d1a1c', '#262828'),
     light: P('#fcfcf9', '#f3f3ee', '#ffffff', '#e5e5df', '#13343b', '#64645f', '#20808d', '#ffffff', '#f3f3ee') },
-  { id: 'deepseek', group: 'AI apps', name: 'DeepSeek', note: 'Cool grey and bright blue', read: 'sans', r: 14,
+  { id: 'deepseek', group: 'AI apps', ui: { side: 'full', answers: 'plain', you: 14, box: 24, nav: 10, size: 16 }, name: 'DeepSeek', note: 'Cool grey and bright blue', read: 'sans', r: 14,
     dark: P('#292a2d', '#212327', '#2f3033', '#3d3f43', '#f8faff', '#a6a8ad', '#4d6bfe', '#ffffff', '#414158'),
     light: P('#ffffff', '#f9fbff', '#ffffff', '#e6e9f0', '#262626', '#6b7280', '#4d6bfe', '#ffffff', '#eff6ff') },
-  { id: 'lechat', group: 'AI apps', name: 'Le Chat', note: 'Mistral\'s warm cream and orange', read: 'sans', r: 8,
+  { id: 'lechat', group: 'AI apps', ui: { side: 'full', answers: 'plain', you: 12, box: 16, nav: 8, size: 15.5 }, name: 'Le Chat', note: 'Mistral\'s warm cream and orange', read: 'sans', r: 8,
     dark: P('#1b1b1b', '#141414', '#242424', '#333333', '#f2efe8', '#a9a49a', '#fa500f', '#ffffff', '#2b2b2b'),
     light: P('#fff8ee', '#fbf1e1', '#ffffff', '#eadfcc', '#1e1a14', '#6f665a', '#e84a0c', '#ffffff', '#f7ecd9') },
-  { id: 'copilot', group: 'AI apps', name: 'Copilot', note: 'Warm neutral and soft violet', read: 'sans', r: 18,
+  { id: 'copilot', group: 'AI apps', ui: { side: 'rail', answers: 'plain', you: 24, box: 32, nav: 999, size: 16 }, name: 'Copilot', note: 'Warm neutral and soft violet', read: 'sans', r: 18,
     dark: P('#1b1a19', '#252321', '#2a2826', '#3a3734', '#f3f1ee', '#b0aca6', '#9a8cff', '#14121f', '#302d2a'),
     light: P('#f7f5f2', '#efece7', '#ffffff', '#e2ded8', '#1f1d1a', '#67625c', '#5b5bd6', '#ffffff', '#ece8e2') },
   // ----- Hearth -----
@@ -62,6 +62,11 @@ export const STYLES = [
 ];
 
 export const STYLE_IDS = STYLES.map((s) => s.id);
+// The Claude app's own shapes; each AI app's style sets its own (the owner, Dec 10: "i want a app look alike style
+// from Claude GPT Grokbot ect"). side: 'full' list or 'rail' (icons only, the chats under Chats); answers: 'plain'
+// or 'bubble'.
+export const UI = { side: 'full', answers: 'plain', you: 16, box: 20, nav: 8, size: 16.5 };
+export const uiOf = (id) => ({ ...UI, ...(styleOf(id).ui || {}) });
 export const STYLE_GROUPS = ['AI apps', 'Hearth', 'From before'];
 // Accent: the style's own, or one of these (the same list the app always had).
 export const ACCENTS = { teal: '#2190a4', green: '#3a944a', yellow: '#c88800', orange: '#ed5b00', red: '#e62d42', pink: '#d56199', purple: '#9141ac', slate: '#6f8396', blue: '#3584e4' };
@@ -91,8 +96,9 @@ export function styleCss(id, mode, accent = 'style') {
       `--cl-bubble: ${c.bubble}`, `--cl-card: ${c.panel}`, `--cl-code: ${mix(c.bg, dark ? '#000000' : c.side, 75)}`,
       `color-scheme: ${m}`);
     if (Number.isFinite(st.r)) d.push(`--r: ${st.r}px`);
-    // Grok Bot's soft glow at the bottom of the page (a colour, never a picture).
-    if (st.aura && HEX.test(st.aura)) d.push(`--aura: ${mix(st.aura, 'transparent', dark ? 22 : 16)}`);
+    // The app's own shapes (ui): your message's corners, the message box's, the side list's, the answer text size.
+    const u = { ...UI, ...(st.ui || {}) };
+    d.push(`--you-r: ${u.you}px`, `--box-r: ${u.box}px`, `--nav-r: ${u.nav}px`, `--read-size: ${u.size}px`);
   }
   if (acc) {
     const base = dark ? '#ffffff' : '#000000';
