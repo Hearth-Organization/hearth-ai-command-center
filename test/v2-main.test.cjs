@@ -105,10 +105,11 @@ test('previews written to .hearth-preview/ during the turn are picked up (and no
 });
 
 test('RED FLAG: the in-app updaters and release.yml are exactly as in 1.5.0', () => {
-  // If one of these must change, the owner says so first; then update the hash here.
+  // If one of these must change, the owner says so first; then update the hash here. (3.16: the owner's numbering
+  // bridge changed both updaters; release.yml is unchanged.)
   const want = {
-    'electron/updater.cjs': '4811aac6a6dc40341d19a8d2a4d27446cddba6df6d2b01e9ae7030504897e311',
-    'electron/updater-deb.cjs': '39ed4ef6b4a491baa81ce686c9b98bc502e4d41ac87d7f439cafe9fce3ba7805',
+    'electron/updater.cjs': '54fb5800a2186a8f85464315113579bd6fca647dff16759d33c66e06dc2f0b12',
+    'electron/updater-deb.cjs': '22ecfae568142d22965341e180f0d34ad6ae9a701b43ce0cde1d187cd9c89161',
     '.github/workflows/release.yml': 'ae12e7d818779ddb637df6846276ee82a3a7e8f33cc1360e3db5822a96e7deae',
   };
   for (const [f, h] of Object.entries(want)) assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname, '..', f))).digest('hex'), h, f);
