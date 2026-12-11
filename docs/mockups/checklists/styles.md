@@ -1,12 +1,12 @@
 # Pick a style: a style for every AI app, Hearth's new looks and the ones from before
 
-Release: (the owner picks the number)
+Release: 1.18.1
 The owner liked "Pick a style" on 2026-12-10 ("i like that Pick a style"; mockup `styles-1-pick-a-style.png`, made in
 hearth-workspace `command-center/mockups/2026-12-10-new-looks`), then asked for "a style for each one so claude, GPT,
 Grockbot ect and the ones from the past and the current style and the Nyarch assistent style". Every style keeps the
 Claude app layout and every feature in its place; it changes colours, corners and the answer font only. The AI-app
 styles borrow each app's colours, never its name mark, logo or pictures. `- [x] part — file: "proof"` once built.
-Screenshots: `3.16-*.png` on the `ci/screenshots-out` branch.
+Screenshots: `1.18.1-*.png` on the `ci/screenshots-out` branch.
 
 ## styles-1-pick-a-style.png
 - [x] "Style" box at the top of Settings › Appearance — src/main.js: "<h1>Appearance</h1>${stylePicker(s)}"
@@ -24,7 +24,7 @@ Screenshots: `3.16-*.png` on the `ci/screenshots-out` branch.
 - [x] Text size (App size 90, 100, 115, 130 % and the rest) — src/main.js: "App size"
 
 ## Every style (the owner, Dec 10)
-- [x] ChatGPT — src/looks.mjs: "id: 'chatgpt'" (screenshot 3.16-02-chatgpt.png)
+- [x] ChatGPT — src/looks.mjs: "id: 'chatgpt'" (screenshot 1.18.1-02-chatgpt.png)
 - [x] Grok — src/looks.mjs: "id: 'grok'"
 - [x] Gemini — src/looks.mjs: "id: 'gemini'"
 - [x] Perplexity — src/looks.mjs: "id: 'perplexity'"

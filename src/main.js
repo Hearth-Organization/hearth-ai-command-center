@@ -100,7 +100,7 @@ const DESIGNS = ['claude', 'adwaita', 'hologram', 'classic'];
 // The owner, Nov 22: "By default i want it to look like the claude app, and only the claude app": one look.
 const designOf = () => 'claude';
 const isClaude = () => designOf() === 'claude';
-// 3.16 Styles: colours on top of the Claude app layout (src/looks.mjs).
+// 1.18.1 Styles: colours on top of the Claude app layout (src/looks.mjs).
 const styleIdOf = (s = S.settings) => (STYLE_IDS.includes(s.style) ? s.style : 'claude');
 // Who's switched off in this chat (the team picker's switches; kept with the chat, never in settings).
 const offIn = (R) => (R ? R.sessions?._off || [] : S.homeOff || []);
@@ -1401,7 +1401,7 @@ function teamPickClaude(p) {
     ${S.clSolo ? `<div class="wa-grid">${on.map((a) => `<button class="wa ${S.mode === a ? 'on' : ''}" data-a="set-mode" data-v="${a}">${mono(a, 'sm')}<span>${esc(aiName(a))}</span></button>`).join('')}<button class="wa ${S.mode === 'team' ? 'on' : ''}" data-a="set-mode" data-v="team">${icon('users', 'sm')}<span>Whole team</span></button></div>` : ''}
     <button class="it" data-a="team-check-go">${icon('check', 'sm')}Test team<small>a check word from every teammate</small></button></div>`;
 }
-// 3.16 Pick a style (command-center/mockups/2026-12-10-new-looks, look-3): a tile per style, then accent.
+// 1.18.1 Pick a style (command-center/mockups/2026-12-10-new-looks, look-3): a tile per style, then accent.
 function styleTile(st, on, mode) {
   const c = st[modeFor(st.id, mode)];
   return `<button class="sty-tile ${on ? 'on' : ''}" data-a="style-pick" data-v="${st.id}" aria-pressed="${on}" title="${esc(st.note)}">
@@ -3401,7 +3401,7 @@ function applyTheme() {
   document.documentElement.dataset.chatfont = ['sans', 'dyslexic'].includes(S.settings.chatFont) ? S.settings.chatFont : 'serif';
   document.documentElement.dataset.accent = S.settings.accent || 'blue';
   // The Claude app look follows Colour mode like Classic, with its own colours (Hearth's tokens only in Classic).
-  // 3.16: the picked Style's colours; "Follow my Hearth look" uses Hearth OS's own colours when it can find them.
+  // 1.18.1: the picked Style's colours; "Follow my Hearth look" uses Hearth OS's own colours when it can find them.
   const style = styleIdOf();
   const follow = style === 'classic' && S.theme.found;
   const mode = holo ? 'dark' : modeFor(style, pickMode(S.settings.theme, { ...S.theme, systemDark }));
@@ -3939,7 +3939,7 @@ document.addEventListener('click', async (ev) => {
     case 'fit-screen': await setSettings({ fitScreen: S.settings.fitScreen !== true }); S.screen = (await call('screenInfo')) || S.screen; return render();
     case 'reduce-motion': return setSettings({ reduceMotion: !S.settings.reduceMotion });
     case 'chat-font': return setSettings({ chatFont: d.v });
-    // 3.16: picking a style also picks its answer font (serif or sans), unless he chose the dyslexia-friendly one.
+    // 1.18.1: picking a style also picks its answer font (serif or sans), unless he chose the dyslexia-friendly one.
     case 'style-pick': { const st = styleOf(d.v); return setSettings(S.settings.chatFont === 'dyslexic' ? { style: st.id } : { style: st.id, chatFont: st.read }); }
     case 'style-accent': return setSettings({ styleAccent: d.v });
     case 'send-enter': return setSettings({ sendOnEnter: S.settings.sendOnEnter === false });

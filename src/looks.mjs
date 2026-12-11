@@ -1,4 +1,4 @@
-// 3.16 Styles (the owner, Dec 10: "make me a style for each one so claude, GPT, Grockbot ect and the ones from the
+// 1.18.1 Styles (the owner, Dec 10: "make me a style for each one so claude, GPT, Grockbot ect and the ones from the
 // past and the current style and the Nyarch assistent style"). Picked in Settings › Appearance › Style.
 // Every style keeps the Claude app layout and every feature in its place; a style changes colours, corners and fonts
 // only. The AI-app styles borrow each app's colours, never its name mark, logo or pictures. Pure and unit tested.

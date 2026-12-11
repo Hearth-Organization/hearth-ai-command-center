@@ -1,4 +1,4 @@
-// 3.16 Styles: a style for each AI app, Hearth's new looks and the ones from before (the owner, Dec 10).
+// 1.18.1 Styles: a style for each AI app, Hearth's new looks and the ones from before (the owner, Dec 10).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -59,7 +59,7 @@ test('no other app\'s logo or pictures: the styles are colours only', () => {
   const src = read('src/looks.mjs');
   assert.doesNotMatch(src, /url\(|<svg|\.png|\.svg/);
   const css = read('src/styles.css');
-  assert.doesNotMatch(css.slice(css.indexOf('3.16: Pick a style')), /url\(/);
+  assert.doesNotMatch(css.slice(css.indexOf('1.18.1: Pick a style')), /url\(/);
 });
 
 test('the picker is in Settings › Appearance, every tile and swatch does something, and the checklist is in the repo', () => {
