@@ -58,7 +58,16 @@ function createUpdater({ app, send }) {
       if (deb) return deb.check();
       init();
       try {
-        await autoUpdater.checkForUpdates();
+        autoUpdater.allowDowngrade = false;
+        const r = await autoUpdater.checkForUpdates();
+        // 3.16 bridge: electron-updater only offers a higher number, and Store numbers (1.18.1…) are lower than 3.x.
+        // When the published release is newer by the app's own rule (updater-deb.cjs newer()), check once more
+        // allowing that one lower number. Never for an older release.
+        const remote = r?.updateInfo?.version;
+        if (remote && status.state !== 'available' && debUp.newer(remote, app.getVersion())) {
+          autoUpdater.allowDowngrade = true;
+          await autoUpdater.checkForUpdates();
+        }
         return { ok: true };
       } catch (e) {
         emit({ state: 'error', message: friendly(e) });

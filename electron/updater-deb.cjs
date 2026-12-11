@@ -7,7 +7,8 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFile, spawn } = require('node:child_process');
 
-const REPO = 'Dragongamer9/hearth-ai-command-center';
+// Moved to the Hearth-Organization (Dec 2026); the old name still redirects.
+const REPO = 'Hearth-Organization/hearth-ai-command-center';
 const RELEASES_PAGE = `https://github.com/${REPO}/releases`;
 
 function detectInstall({ env = process.env, execPath = process.execPath, dpkgOwns = () => false } = {}) {
@@ -20,7 +21,18 @@ const dpkgOwnsSync = (file) => {
 };
 
 const parseVer = (v) => String(v || '').replace(/^v/, '').split(/[.+-]/).slice(0, 3).map((n) => Number(n) || 0);
+// 3.16 bridge (the owner, Dec 10: "move it up to the following rules on numbering"): after 3.16 the app is numbered
+// like every Hearth Store app, MAJOR.SMALL.N (the Hearth OS version, then this app's update count on it: 1.18.1,
+// 1.18.2…, 1.19.1). Those numbers are lower than 3.x, so every Store number counts as newer than every old number.
+// Old numbers: 0.x, 1.0–1.17, 2.0–2.9 (patch 0, and 2.2.1) and 3.0–3.16 (patch 0). Store numbers never end in .0.
+function oldNumber(v) {
+  const [M, m, p] = parseVer(v);
+  return M === 0 || (M === 1 && m <= 17) || (M === 2 && m <= 9 && (p === 0 || (m === 2 && p === 1))) || (M === 3 && m <= 16 && p === 0);
+}
 function newer(a, b) {
+  const ea = oldNumber(a) ? 0 : 1;
+  const eb = oldNumber(b) ? 0 : 1;
+  if (ea !== eb) return ea > eb;
   const x = parseVer(a);
   const y = parseVer(b);
   for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
@@ -119,4 +131,4 @@ function createDebUpdater({ app, emit, fetchFn = fetch, tmpDir }) {
   };
 }
 
-module.exports = { REPO, RELEASES_PAGE, detectInstall, dpkgOwnsSync, newer, pickRelease, parseSums, verify, installCommands, createDebUpdater, execFile };
+module.exports = { REPO, RELEASES_PAGE, detectInstall, dpkgOwnsSync, newer, oldNumber, pickRelease, parseSums, verify, installCommands, createDebUpdater, execFile };
