@@ -1235,7 +1235,7 @@ function registerIpc() {
   handle('ithil:avatar', (o = {}) => ithilApi().avatar({ expression: String(o?.expression || ''), framing: o?.framing === 'full' ? 'full' : 'portrait' }));
   handle('ithil:watch', (on) => ithilApi().watch(on === true));
   handle('ithil:setKey', (key) => ithilApi().setKey(key === null ? null : String(key ?? '')));
-  handle('ithil:info', () => { const c = ithilApi().conn(); return { source: c.source, host: c.host, port: c.port, hasKey: ithilApi().hasKey(), hasFileKey: c.source === 'file' && Boolean(c.token) }; });
+  handle('ithil:info', () => { const c = ithilApi().conn(); return { source: c.source, host: c.host, port: c.port, hasKey: ithilApi().hasKey(), hasFileKey: c.source === 'file' && Boolean(c.token), ...(c.source === 'network' ? { foundOn: c.device || c.host, via: c.via, ...(c.typed ? { typedHost: c.typed } : {}) } : {}) }; });
   // "Make it sound human" (electron/humanizer.cjs) through the AI he picks, on its API path.
   handle('humanize:run', (q) => {
     const agent = String(q?.agent || '');
@@ -1330,7 +1330,9 @@ async function apiCall(agent, model, prompt, signal, opts = {}) {
 // that builds, a task through /v1/tasks that's checked every 10 s until it's done or failed. She's never asked to cross
 // her hard limits; while she's asleep, resting or busy the lead isn't offered her (the window's readiness).
 let ithil = null;
-const ithilApi = () => (ithil ||= ithilLib.createIthil({ settings: () => readSettings().ithil, secrets, send }));
+// Dec 11, 2026: with no host typed and no connect.json here, she is found by herself on his devices over the Hearth
+// network (the scan in electron/hearth-network.cjs, run by Hearth devices); nothing found is saved.
+const ithilApi = () => (ithil ||= ithilLib.createIthil({ settings: () => readSettings().ithil, secrets, send, findHost: () => parityApi?.hearth?.foundIthil?.() || null }));
 async function ithilTurn(prompt, signal, opts = {}) {
   const o = opts.ithil && typeof opts.ithil === 'object' ? opts.ithil : {};
   const text = String(o.text || '').slice(0, 20000);

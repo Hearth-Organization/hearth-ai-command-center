@@ -89,7 +89,8 @@ function register(d) {
   const teammates = d.teammates || createTeammates({ secrets, file: path.join(dataDir(), 'servers.json'), settings: readSettings });
   // Hearth devices: the AI his Hearth OS machines share (electron/hearth-devices.cjs).
   const hearth = d.hearth || createHearthDevices({ settings: () => readSettings().hearthDevices, secrets, ...(d.fetchImpl ? { fetchImpl: d.fetchImpl } : {}), ...(d.sleep ? { sleep: d.sleep } : {}) });
-  // 3.14: Hearth devices found by themselves on his Tailscale devices (no address needed); not in tests.
+  // 3.14: Hearth devices found by themselves on his devices (the Hearth network first, Tailscale only as a fallback;
+  // no address needed). The same scan finds Ithil and ComfyUI. Not in tests.
   if (!d.hearth && !d.fetchImpl && d.scan !== false) hearth.startScanning();
   const entryOf = (id) => v2().entryOf(String(id));
   const attachRoot = () => attachments.attachDir(worktreeRoot());
@@ -492,7 +493,9 @@ function register(d) {
   function sceneSources() {
     const out = [];
     const c = readSettings().comfy || {};
+    const t = comfyPick.now();
     if (c.url) out.push({ id: 'comfy', name: `Your ComfyUI server (${hnet.hostOf(c.url)})`, seed: true });
+    else if (t?.found) out.push({ id: 'comfy', name: `ComfyUI on ${t.found.device} (found on the Hearth network)`, seed: true });
     for (const s of teammates.list().filter((x) => x.type === 'comfy')) out.push({ id: `gpu:${s.id}`, name: `${s.name} (your GPU server, ComfyUI)`, seed: true });
     if (hearth.configured()) out.push({ id: 'hearth', name: 'Hearth devices (ComfyUI on the best device)', seed: true });
     return out;
@@ -504,27 +507,33 @@ function register(d) {
     const msgs = (Array.isArray(messages) ? messages : []).slice(-20).map((m) => ({ who: String(m?.who || ''), text: String(m?.text || '').slice(0, 4000), err: m?.err === true }));
     return { prompt: scene.buildScenePrompt({ cards: list, messages: msgs, persona: cards.persona() }), negativeBase: scene.negativeFor(list), settings: comfy.effective(readSettings().comfy), looks: list.map((c) => ({ id: c.id, name: c.name, look: c.ownerLook || null })) };
   });
-  // The checkpoints on his ComfyUI server (its address from his settings only).
-  const comfyConn = (c) => ({ base: c.url, allow: comfy.allowOnly(c.url), fetchImpl: d.fetchImpl || ((...a) => fetch(...a)), name: 'Your ComfyUI server' });
+  // The ComfyUI to use: his saved address, else (Dec 11, 2026) the one found by itself on his devices over the Hearth
+  // network; a saved address that doesn't answer falls back to the one found, with a note. Nothing found is saved.
+  const comfyPick = comfy.createPicker({ readSettings, findComfy: () => hearth.foundComfy(), fetchImpl: d.fetchImpl || ((...a) => fetch(...a)) });
+  const COMFY_NOT_SET = `No ComfyUI was found on your devices over the Hearth network, and no address is saved. Start ComfyUI on your PC (Hearth OS Settings › Home server › AI pictures), or add your ComfyUI server\'s address in Settings › Accounts (like ${comfy.DEFAULTS.url}).`;
+  const comfyWhere = (t) => ({ ...(t.found ? { foundOn: t.found.device, via: t.found.via, foundUrl: t.base } : {}), ...(t.note ? { moved: t.note } : {}) });
+  // The checkpoints on that ComfyUI.
   handle('comfy:checkpoints', async () => {
-    const c = readSettings().comfy || {};
-    if (!c.url) return hnet.fail('Type your ComfyUI server\'s address first.', 'not_set');
-    return comfy.listCheckpoints(comfyConn(c));
+    const t = await comfyPick.target();
+    if (!t) return hnet.fail(COMFY_NOT_SET, 'not_set');
+    const r = await comfy.listCheckpoints(t);
+    return { ...r, ...comfyWhere(t) };
   });
   // Test Connection: online, the GPU and its free/total graphics memory (GET /system_stats),
   // and the model list. Reads only; nothing is saved.
   handle('comfy:test', async () => {
     const c = readSettings().comfy || {};
-    if (!c.url) return hnet.fail(`Type your ComfyUI server's address first (like ${comfy.DEFAULTS.url}).`, 'not_set');
-    const r = await comfy.testConnection(comfyConn(c));
-    if (r.ok && c.checkpoint && !r.checkpoints.includes(c.checkpoint)) return { ...r, missing: c.checkpoint, warning: `Your default model ${c.checkpoint} isn't on the server any more. Pick another one.` };
+    const t = await comfyPick.target();
+    if (!t) return hnet.fail(COMFY_NOT_SET, 'not_set');
+    const r = { ...(await comfy.testConnection(t)), ...comfyWhere(t) };
+    if (r.ok && c.checkpoint && !t.found && !r.checkpoints.includes(c.checkpoint)) return { ...r, missing: c.checkpoint, warning: `Your default model ${c.checkpoint} isn't on the server any more. Pick another one.` };
     return r;
   });
   // Live free graphics memory (for the note in Generate scene). Reads only.
   handle('comfy:stats', async () => {
-    const c = readSettings().comfy || {};
-    if (!c.url) return hnet.fail('No ComfyUI server set up.', 'not_set');
-    return comfy.systemStats(comfyConn(c));
+    const t = await comfyPick.target();
+    if (!t) return hnet.fail(COMFY_NOT_SET, 'not_set');
+    return comfy.systemStats(t);
   });
 
   // Scene jobs running now (so Cancel can reach one): job id -> AbortController.
@@ -557,11 +566,13 @@ function register(d) {
     if (src === 'hearth') { const r = await hearth.image({ prompt, negative: chk.negative, seed, signal, onProgress, width: look2.width, height: look2.height, steps, cfg }); return r.ok ? { ...r, safe: chk.safe } : r; }
     if (src === 'comfy') {
       const c = readSettings().comfy || {};
-      if (!c.url) return hnet.fail('Add your ComfyUI server in Settings › Accounts first.', 'not_set');
-      // A model he picked must still be on the server (else a clear "model missing").
+      const t = await comfyPick.target();
+      if (!t) return hnet.fail(COMFY_NOT_SET, 'not_set');
+      // A model he picked must still be on the server (else a clear "model missing"); on a ComfyUI found by itself his
+      // saved model is used when it's there, else its first.
       const ckpt = typeof o.checkpoint === 'string' && o.checkpoint ? o.checkpoint : c.checkpoint || null;
-      const r = await comfy.generate({ ...comfyConn(c), checkpoint: ckpt, strictCheckpoint: Boolean(ckpt), prompt, negative: chk.negative, seed, ...look2, checkVram: true, ...extra });
-      return r.ok ? { ...r, safe: chk.safe, via: `Your ComfyUI server · ${r.checkpoint} · seed ${r.seed}` } : r;
+      const r = await comfy.generate({ ...t, checkpoint: ckpt, strictCheckpoint: Boolean(ckpt) && !t.found, prompt, negative: chk.negative, seed, ...look2, checkVram: true, ...extra });
+      return r.ok ? { ...r, safe: chk.safe, via: `${t.found ? `ComfyUI on ${t.found.device}` : 'Your ComfyUI server'} · ${r.checkpoint} · seed ${r.seed}` } : r;
     }
     const m = src.match(/^gpu:([a-f0-9]{8})$/);
     const s = m ? teammates.list().find((x) => x.id === m[1] && x.type === 'comfy') : null;
@@ -593,7 +604,7 @@ function register(d) {
     return { ok: true, job, items, via: r.via || `seed ${r.seed}`, seed: r.seed, checkpoint: r.checkpoint, meta, vramNote: r.vram?.note || null };
   });
   // ---- Images & Videos (2.2.1; electron/studio.cjs): ComfyUI pictures and Wan 2.2 videos ----
-  const studio = createStudio({ dataDir, readSettings, send, fetchImpl: d.fetchImpl || ((...x) => fetch(...x)) });
+  const studio = createStudio({ dataDir, readSettings, send, fetchImpl: d.fetchImpl || ((...x) => fetch(...x)), findComfy: () => hearth.foundComfy() });
   handle('studio:list', () => studio.list());
   handle('studio:status', () => studio.status());
   // A picture file from outside the app starting a video in Uncensored mode: he confirms each time,

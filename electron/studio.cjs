@@ -196,17 +196,19 @@ function buildVideoWorkflow({ mode = 't2v', models, positive, negative = '', see
 }
 
 // ---------- the store, the queue and the runs ----------
-function createStudio({ dataDir, readSettings, send = () => {}, fetchImpl = (...a) => fetch(...a), now = () => Date.now(), sleep, pollMs } = {}) {
+function createStudio({ dataDir, readSettings, send = () => {}, fetchImpl = (...a) => fetch(...a), now = () => Date.now(), sleep, pollMs, findComfy = () => null } = {}) {
   const root = media.mediaRoot(dataDir());
   const file = createJsonFile(path.join(dataDir(), 'studio.json'), { empty: () => ({ version: 1, items: [] }), check: (j) => Array.isArray(j.items), label: 'Images & Videos (studio.json)' });
   const jobs = [];
   let running = null;
   const picked = new Map(); // token -> a picture file he picked from outside the app
   const uid = () => crypto.randomBytes(6).toString('hex');
-  const conn = () => {
-    const c = readSettings().comfy || {};
-    return c.url ? { base: c.url, allow: comfy.allowOnly(c.url), fetchImpl, name: 'Your PC' } : null;
-  };
+  // His saved address first; else (Dec 11, 2026) the ComfyUI found by itself on his devices over the Hearth network.
+  const picker = comfy.createPicker({ readSettings, findComfy, fetchImpl, now });
+  const named = (c) => (c ? { ...c, name: c.found ? c.name : 'Your PC' } : null);
+  const conn = () => named(picker.now());
+  const connAsync = async () => named(await picker.target());
+  const NOT_SET = `No ComfyUI was found on your devices over the Hearth network, and no address is saved. Start ComfyUI on your PC (Hearth OS Settings › Home server › AI pictures), or type its address in Settings › Accounts › ComfyUI server (like ${comfy.DEFAULTS.url}).`;
   const unc = () => cleanUncensored(readSettings().uncensored);
   const items = () => file.read().items;
   const jobView = (j) => ({ id: j.id, kind: j.kind, mode: j.mode, prompt: j.prompt, state: j.state, phase: j.phase || null, elapsed: j.elapsed || 0, startedAt: j.startedAt || null, estimate: estimateFor(j), n: j.n || 1, of: j.of || 1 });
@@ -222,7 +224,7 @@ function createStudio({ dataDir, readSettings, send = () => {}, fetchImpl = (...
   function add(req = {}) {
     const kind = req.kind === 'video' ? 'video' : 'image';
     const mode = kind === 'video' ? (req.start ? 'i2v' : 't2v') : req.start ? 'edit' : null;
-    if (!conn()) return hnet.fail(`Type your PC's ComfyUI address in Settings › Accounts › ComfyUI server first (like ${comfy.DEFAULTS.url}).`, 'not_set');
+    if (!conn()) return hnet.fail(NOT_SET, 'not_set');
     const prompt = String(req.prompt || '').replace(/[\0-\x08\x0b-\x1f]/g, ' ').trim().slice(0, 3000);
     let start = null;
     if (mode === 'i2v' || mode === 'edit') {
@@ -275,8 +277,8 @@ function createStudio({ dataDir, readSettings, send = () => {}, fetchImpl = (...
   }
   const progress = (j) => (p) => { if (p.phase !== 'tick') j.phase = p.phase; j.elapsed = p.elapsed; changed(); };
   async function run(j) {
-    const c = conn();
-    if (!c) return hnet.fail('No ComfyUI address saved.', 'not_set');
+    const c = await connAsync();
+    if (!c) return hnet.fail(NOT_SET, 'not_set');
     const u = unc();
     // Checked again when it starts: the switch may have changed while it waited.
     const chk = checkPrompt({ prompt: j.prompt, uncensored: u.on, what: j.kind === 'video' ? 'video' : 'picture' });
@@ -401,10 +403,11 @@ function createStudio({ dataDir, readSettings, send = () => {}, fetchImpl = (...
     return add({ kind: it.kind, prompt: it.prompt, negative: it.ownNegative, size, strength: it.strength, start: (it.mode === 'i2v' || it.mode === 'edit') && it.from && items().some((x) => x.id === it.from) ? `item:${it.from}` : null, again: it.id });
   }
   async function status() {
-    const c = conn();
-    if (!c) return hnet.fail(`Type your PC's ComfyUI address in Settings › Accounts › ComfyUI server first (like ${comfy.DEFAULTS.url}).`, 'not_set');
+    const c = await connAsync();
+    if (!c) return hnet.fail(NOT_SET, 'not_set');
     const st = await comfy.systemStats(c);
-    return st.ok ? { ...st, host: hnet.hostOf(c.base) } : { ...st, host: hnet.hostOf(c.base) };
+    const at = { host: hnet.hostOf(c.base), ...(c.found ? { foundOn: c.found.device, via: c.found.via } : {}), ...(c.note ? { note: [c.note, st.note].filter(Boolean).join(' ') } : {}) };
+    return { ...st, ...at };
   }
   return { add, star, cancel, remove, again, pickToken, itemFile, list: snapshot, status, jobs: () => jobs.map(jobView), FOLDER };
 }

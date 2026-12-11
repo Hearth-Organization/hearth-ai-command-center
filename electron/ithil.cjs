@@ -2,6 +2,10 @@
 // Hearth AI serves a small HTTP API on his PC (http://127.0.0.1:47860/v1). On that PC the address and key come from
 // ~/HearthAI/connect.json; on his other devices he types the host and key in Settings › Accounts (the key is kept
 // encrypted, never in settings). Every request but /v1/hello sends the key and who is asking (X-Client).
+// Dec 11, 2026 (the owner: "Ithil ai command center ect, all need to just auto connect"): with no host typed and no
+// connect.json on this PC, she is found by herself on his devices over the Hearth network (findHost, from the scan in
+// hearth-network.cjs); a host he typed that doesn't answer (an old Tailscale address) falls back to the one found,
+// for this run only. His typed host is never changed or cleared.
 // When Hearth AI isn't running she is simply offline: nothing here ever fails the rest of the team.
 // Her hard limits are enforced inside Hearth AI; tasks that would cross them are also refused here, before she sees them.
 const fs = require('node:fs');
@@ -84,26 +88,43 @@ function availability(st) {
   return { ok: true, label: st.mood ? `awake · ${st.mood}` : 'awake' };
 }
 
-function createIthil({ settings = () => ({}), secrets = null, fetchImpl = (...a) => fetch(...a), home = os.homedir(), readFile = (f) => fs.readFileSync(f, 'utf8'), send = () => {}, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now() } = {}) {
+function createIthil({ settings = () => ({}), secrets = null, fetchImpl = (...a) => fetch(...a), home = os.homedir(), readFile = (f) => fs.readFileSync(f, 'utf8'), send = () => {}, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), findHost = () => null } = {}) {
   const connectFile = () => path.join(home, 'HearthAI', 'connect.json');
   // Where she is: his own host and key (other devices), else connect.json on this PC.
+  // Found on the Hearth network: { host, port, device, via } or null (never saved).
+  const found = () => { try { const f = findHost(); return f && typeof f.host === 'string' && HOST_RE.test(f.host) && Number.isInteger(f.port) ? f : null; } catch { return null; } };
+  // His typed host didn't answer and she was found elsewhere: used until that stops answering too (memory only).
+  let switched = null;
   function conn() {
     const s = cleanSettings(settings());
-    if (s.host) return { host: s.host, port: s.port, token: (secrets?.get?.(KEY)) || '', source: 'settings' };
+    const token = (secrets?.get?.(KEY)) || '';
+    if (s.host) {
+      if (switched && switched.from === `${s.host}:${s.port}`) return { ...switched.c, token };
+      return { host: s.host, port: s.port, token, source: 'settings' };
+    }
     try {
       const j = JSON.parse(readFile(connectFile()));
       const host = typeof j.host === 'string' && HOST_RE.test(j.host) ? j.host : '127.0.0.1';
       const port = Number.isInteger(j.port) && j.port > 0 && j.port < 65536 ? j.port : PORT;
       return { host, port, token: typeof j.token === 'string' ? j.token.slice(0, 500) : '', source: 'file', name: str(j.name, 60) || 'Ithil' };
-    } catch { return { host: '127.0.0.1', port: PORT, token: '', source: 'none' }; }
+    } catch {
+      const f = found();
+      if (f) return { host: f.host, port: f.port, token, source: 'network', device: str(f.device, 63), via: f.via === 'tailscale' ? 'tailscale' : 'hearth' };
+      return { host: '127.0.0.1', port: PORT, token: '', source: 'none' };
+    }
   }
   const base = (c) => `http://${c.host}:${c.port}/v1`;
+  // For the window: where she is reached now (source), and the device she was found on over the Hearth network.
+  const where = () => { const c = conn(); return c.source === 'network' ? { source: 'network', foundOn: c.device || c.host, via: c.via, ...(c.typed ? { typedHost: c.typed } : {}) } : { source: c.source }; };
   const client = (from) => String(from || 'AI Command Center').replace(/[^\w .'()-]/g, '').slice(0, 60) || 'AI Command Center';
 
   // One request. Kinds: offline (no answer), auth (401), off (403), busy (409), error.
-  async function req(p, { method = 'GET', body, timeoutMs = T.status, signal, auth = true, from, raw = false, retried = false } = {}) {
+  async function req(p, { method = 'GET', body, timeoutMs = T.status, signal, auth = true, from, raw = false, retried = false, moved = false } = {}) {
     const c = conn();
-    if (auth && !c.token) return fail(c.source === 'settings' ? 'Paste Ithil\'s key in Settings › Accounts › Ithil (Hearth AI).' : 'Hearth AI\'s connect.json wasn\'t found on this PC. Start Hearth AI, or type its host and key in Settings › Accounts › Ithil (Hearth AI).', c.source === 'none' ? 'offline' : 'auth');
+    if (auth && !c.token) {
+      if (c.source === 'network') return fail(`Found Ithil on ${c.device || c.host} over the Hearth network. Paste her key once in Settings › Accounts › Ithil (Hearth AI): it's in Hearth AI › Settings › AI Command Center.`, 'auth');
+      return fail(c.source === 'settings' ? 'Paste Ithil\'s key in Settings › Accounts › Ithil (Hearth AI).' : 'Hearth AI isn\'t on this PC and wasn\'t found on your other devices over the Hearth network. Start Hearth AI on your PC (with "Allow connections from my other devices" on) and she is found by herself.', c.source === 'none' ? 'offline' : 'auth');
+    }
     const sig = signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs);
     let res;
     try {
@@ -114,10 +135,19 @@ function createIthil({ settings = () => ({}), secrets = null, fetchImpl = (...a)
       });
     } catch (e) {
       if (signal?.aborted) return fail('Stopped.', 'cancelled');
+      // His typed host doesn't answer: try where she was found on the Hearth network (once; his setting stays).
+      if (!moved && c.source === 'settings') {
+        const f = found();
+        if (f && (f.host !== c.host || f.port !== c.port)) {
+          switched = { from: `${c.host}:${c.port}`, c: { host: f.host, port: f.port, source: 'network', device: str(f.device, 63), via: f.via === 'tailscale' ? 'tailscale' : 'hearth', typed: `${c.host}:${c.port}` } };
+          return req(p, { method, body, timeoutMs, signal, auth, from, raw, retried, moved: true });
+        }
+      }
+      if (c.source === 'network' && c.typed) switched = null;
       return fail(e?.name === 'TimeoutError' ? 'Ithil didn\'t answer in time.' : 'Hearth AI isn\'t running (nothing answers on its port).', e?.name === 'TimeoutError' ? 'timeout' : 'offline');
     }
     // A key that changed: connect.json is read again, once.
-    if (res.status === 401 && c.source === 'file' && !retried) return req(p, { method, body, timeoutMs, signal, auth, from, raw, retried: true });
+    if (res.status === 401 && c.source === 'file' && !retried) return req(p, { method, body, timeoutMs, signal, auth, from, raw, retried: true, moved });
     if (res.status === 401) return fail('Hearth AI didn\'t accept the key. On the PC it\'s read from connect.json again; on another device paste the new key in Settings › Accounts.', 'auth');
     if (res.status === 403) return fail('Command Center connections are turned off in Hearth AI.', 'off');
     if (res.status === 409) return fail('Ithil is already working on something.', 'busy');
@@ -148,7 +178,7 @@ function createIthil({ settings = () => ({}), secrets = null, fetchImpl = (...a)
     const r = await req('/status');
     const st = r.ok ? { online: true, ...normStatus(r.json), at: now() } : { online: false, kind: r.kind, message: r.message, at: now() };
     st.available = availability(st);
-    st.source = conn().source;
+    Object.assign(st, where());
     cache = { at: now(), st };
     return st;
   }
@@ -248,7 +278,7 @@ function createIthil({ settings = () => ({}), secrets = null, fetchImpl = (...a)
     if (type === 'status') {
       const st = { online: true, ...normStatus(j), at: now() };
       st.available = availability(st);
-      st.source = conn().source;
+      Object.assign(st, where());
       cache = { at: now(), st };
       send('ithil:event', { type: 'status', status: st });
     } else if (type === 'thought') send('ithil:event', { type: 'thought', at: str(String(j?.at ?? ''), 40), text: str(j?.text, 600) });

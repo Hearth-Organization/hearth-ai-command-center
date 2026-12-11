@@ -3189,15 +3189,16 @@ function ithilBox() {
   const info = I.info || {};
   const conf = S.settings.ithil || {};
   const inTeam = team().members.includes('ithil');
-  const where = conf.host ? `${conf.host}:${conf.port || 47860} (typed here)` : info.source === 'file' ? 'this PC (from ~/HearthAI/connect.json)' : 'this PC, but ~/HearthAI/connect.json wasn\'t found';
+  const net = info.via === 'tailscale' ? 'Tailscale' : 'the Hearth network';
+  const where = info.source === 'network' && info.typedHost ? `${info.foundOn} on ${net}, found by itself (your ${info.typedHost} didn't answer; it's kept)` : conf.host ? `${conf.host}:${conf.port || 47860} (typed here)` : info.source === 'file' ? 'this PC (from ~/HearthAI/connect.json)' : info.source === 'network' ? `${info.foundOn} on ${net}, found by itself` : 'not found yet: not on this PC, and not on your devices over the Hearth network';
   const d = st?.drives || {};
   const bars = st?.online ? ['curiosity', 'energy', 'confidence', 'satisfaction', 'boredom', 'frustration'].filter((k) => d[k] !== null && d[k] !== undefined).map((k) => `<span class="ith-drive" title="${k} ${d[k]}"><i style="width:${d[k]}%"></i>${k}</span>`).join('') : '';
   const now = `${st?.online ? 'connected' : 'offline'} · ${l.label}${st?.online && st.mood ? ` · feels ${st.mood}` : ''}${st?.version ? ` · Hearth AI ${st.version}` : ''}`;
   return `<div class="box" id="acct-ithil"><h3>${icon('moon', 'sm')}Ithil (Hearth AI)</h3>
-    <p class="fine">Ithil runs in the Hearth AI app on your Nvidia PC. On other devices, type the PC's address and paste her key once (turn on "Allow connections from my other devices" in Hearth AI first).</p>
+    <p class="fine">Ithil runs in the Hearth AI app on your Nvidia PC. On your other devices she is found by herself over the Hearth network (turn on "Allow connections from my other devices" in Hearth AI); paste her key once. A host typed here is used first.</p>
     <div class="srow">${mono('ithil', 'sm')}<span class="t2"><b>Now</b><span class="d"><b class="${st?.online ? (l.ok ? 'ok' : 'warn') : 'bad'}">${esc(now)}</b></span></span><span class="grow"></span><button class="mini" data-a="ithil-test" ${I.testing ? 'disabled' : ''}>${I.testing ? 'Testing…' : 'Test connection'}</button></div>
     ${I.test ? `<div class="note ${I.test.ok ? '' : 'warn'}">${esc(I.test.message || '')}</div>` : ''}
-    <div class="srow"><span class="t2"><b>Host</b><span class="d">Empty means this PC (from connect.json) · now: ${esc(where)}</span></span><span class="grow"></span><input id="ith-host" class="mono" style="width:300px" value="${esc(conf.host || '')}" placeholder="100.72.99.97 or a full address" aria-label="Hearth AI's host"></div>
+    <div class="srow"><span class="t2"><b>Host</b><span class="d">Empty means this PC (connect.json), else found on the Hearth network · now: ${esc(where)}</span></span><span class="grow"></span><input id="ith-host" class="mono" style="width:300px" value="${esc(conf.host || '')}" placeholder="empty: found by itself (or nvidia-pc.hearth)" aria-label="Hearth AI's host"></div>
     <div class="srow"><span class="t2"><b>Port</b></span><span class="grow"></span><input id="ith-port" class="mono" style="width:120px" value="${esc(String(conf.port || 47860))}" aria-label="Hearth AI's port"><button class="mini" data-a="ithil-host">Save</button></div>
     <div class="srow"><span class="t2"><b>Key</b><span class="d">${info.hasKey ? 'a key is saved, encrypted on this device' : 'on the PC itself no key is needed here'}</span></span><span class="grow"></span><input id="ith-key" type="password" style="width:220px" placeholder="${info.hasKey ? 'Paste a new key' : 'Paste her key'}" autocomplete="off" spellcheck="false" aria-label="Hearth AI key"><button class="mini" data-a="ithil-key">${info.hasKey ? 'Replace' : 'Save key'}</button>${info.hasKey ? '<button class="mini red" data-a="ithil-key-clear">Remove</button>' : ''}</div>
   </div>
@@ -3215,6 +3216,17 @@ function ithilBox() {
   </div>
   ${st?.online && (st.thought || bars) ? `<details class="more-acct"><summary>More about her right now</summary><div class="box">${st.thought ? `<div class="srow"><span class="t2"><b>Thinking</b><span class="d">“${esc(st.thought.slice(0, 220))}”</span></span></div>` : ''}${bars ? `<div class="srow"><span class="t2"><b>Drives</b><span class="d ith-drives">${bars}</span></span></div>` : ''}</div></details>` : ''}`;
 }
+// The Hearth network's state, as the last scan saw it (never a saved guess): on (with this PC's name and how many devices
+// were found), off, or Hearth Link missing. Devices still on Tailscale are counted apart.
+function hdNetRow(hd) {
+  const n = hd.network;
+  if (!n) return '';
+  const ts = n.tailscaleCount ? ` · ${n.tailscaleCount} still on Tailscale` : '';
+  const ith = hd.ithil ? ` · Ithil on ${esc(hd.ithil.device)}` : '';
+  if (n.hearth === 'on') return `<div class="srow">Hearth network<span class="d"><b class="ok">on</b> · this PC ${esc(n.host || n.address || '')} · ${n.hearthCount} other device${n.hearthCount === 1 ? '' : 's'} connected${ts}${ith}</span><span class="grow"></span><button class="mini" data-a="hd-test">Look again</button></div>`;
+  const why = n.hearth === 'off' ? 'off on this PC: turn it on in Hearth OS Settings › Your devices › Hearth network' : n.hearth === 'missing' ? 'Hearth Link isn\'t on this PC: get it from the Hearth Store (it comes with Hearth OS)' : 'Hearth Link didn\'t answer';
+  return `<div class="srow">Hearth network<span class="d"><b class="warn">${esc(why)}</b>${ts}${ith}</span><span class="grow"></span><button class="mini" data-a="hd-test">Look again</button></div>`;
+}
 function hearthBox() {
   const hd = S.hd || {};
   const st = hd.settings || S.settings.hearthDevices || {};
@@ -3228,14 +3240,16 @@ function hearthBox() {
     const chat = d.services.find((x) => x.kind === 'chat');
     const img = d.services.find((x) => x.kind === 'image');
     const pick = (k, list, cur) => `<select data-a="hd-pick" data-k="${k}" data-v="${esc(n)}" aria-label="${k === 'models' ? 'Chat model' : 'Checkpoint'} on ${esc(n)}"><option value="">${k === 'models' ? 'first model' : 'first checkpoint'}</option>${list.map((m) => `<option ${cur === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>`;
-    return `<div class="srow sub hd-dev"><b>${i + 1}. ${esc(n)}</b><span class="d">${esc(svc)}${flags ? ` · ${esc(flags)}` : ''}</span><span class="grow"></span><button class="mini" data-a="hd-move" data-v="${esc(n)}" data-d="-1" ${i ? '' : 'disabled'} title="Try earlier">↑</button><button class="mini" data-a="hd-move" data-v="${esc(n)}" data-d="1" ${i < all.length - 1 ? '' : 'disabled'} title="Try later">↓</button></div>${chat?.models?.length || img?.models?.length ? `<div class="srow sub">${chat?.models?.length ? `Chat model${pick('models', chat.models, st.models?.[n])}` : ''}${img?.models?.length ? `Checkpoint${pick('checkpoints', img.models, st.checkpoints?.[n])}` : ''}</div>` : ''}`;
+    const via = d.network === 'hearth' ? 'Hearth network' : d.network === 'tailscale' ? 'Tailscale (until it moves to the Hearth network)' : '';
+    return `<div class="srow sub hd-dev"><b>${i + 1}. ${esc(n)}</b><span class="d">${esc(svc)}${flags ? ` · ${esc(flags)}` : ''}${via ? ` · ${esc(via)}` : ''}</span><span class="grow"></span><button class="mini" data-a="hd-move" data-v="${esc(n)}" data-d="-1" ${i ? '' : 'disabled'} title="Try earlier">↑</button><button class="mini" data-a="hd-move" data-v="${esc(n)}" data-d="1" ${i < all.length - 1 ? '' : 'disabled'} title="Try later">↓</button></div>${chat?.models?.length || img?.models?.length ? `<div class="srow sub">${chat?.models?.length ? `Chat model${pick('models', chat.models, st.models?.[n])}` : ''}${img?.models?.length ? `Checkpoint${pick('checkpoints', img.models, st.checkpoints?.[n])}` : ''}</div>` : ''}`;
   }).join('');
-  return `<div class="box" id="hearth-devices"><h3>${mono('hearth')}Hearth devices</h3><p class="fine">The AI your Hearth OS machines share: chat (Ollama) and pictures (ComfyUI) on your Nvidia PC first, voices (Kokoro) and speech to text (whisper) on the others when it's busy, gaming or off. The best device is picked for each job and the next one is tried if it fails. Your own machines: chats with uncensored teammates may use them.</p>
-    <div class="srow">Home server<span class="d">its address, port ${8189}</span><span class="grow"></span><input id="hd-url" class="mono" value="${esc(st.url || '')}" placeholder="http://nvidia-pc:8189" aria-label="Home server address"><button class="mini" data-a="hd-url">Save</button><button class="mini" data-a="hd-test">Test</button></div>
+  return `<div class="box" id="hearth-devices"><h3>${mono('hearth')}Hearth devices</h3><p class="fine">The AI on your own devices: chat (Ollama) and pictures (ComfyUI) on your Nvidia PC first, voices (Kokoro) and speech to text (whisper) on the others when it's busy, gaming or off. Your devices are found by themselves over the Hearth network, with no address to type. The best device is picked for each job and the next one is tried if it fails. Your own machines: chats with uncensored teammates may use them.</p>
+    ${hdNetRow(hd)}
+    <div class="srow">Home server<span class="d">optional: its address, port ${8189} (empty: found by itself)</span><span class="grow"></span><input id="hd-url" class="mono" value="${esc(st.url || '')}" placeholder="http://nvidia-pc.hearth:8189" aria-label="Home server address"><button class="mini" data-a="hd-url">Save</button><button class="mini" data-a="hd-test">Test</button></div>
     <div class="srow">Share code<span class="d">only if your Hearth devices ask for one · ${hd.shareCode ? 'saved, encrypted on this PC' : 'none'}</span><span class="grow"></span><input id="hd-code" type="password" placeholder="${hd.shareCode ? 'Type a new code to replace it' : 'Share code (optional)'}" autocomplete="off" aria-label="Share code"><button class="mini" data-a="hd-code">Save</button>${hd.shareCode ? '<button class="mini" data-a="hd-code-remove">Remove</button>' : ''}</div>
     <div class="srow">Skip a device while it's gaming<span class="d">a game keeps its GPU to itself</span><span class="grow"></span>${tog(st.skipGaming !== false, 'hd-tog', 'data-k="skipGaming"')}</div>
     <div class="srow">Skip handhelds on battery<span class="d">the ROG Ally (or a laptop) is used only when plugged in</span><span class="grow"></span>${tog(st.skipBattery !== false, 'hd-tog', 'data-k="skipBattery"')}</div>
-    <div class="srow">Tailscale addresses<span class="d">devices may point to their 100.x or .ts.net address</span><span class="grow"></span>${tog(st.tailscale !== false, 'hd-tog', 'data-k="tailscale"')}</div>
+    <div class="srow">Your devices' addresses<span class="d">devices may point to their Hearth network address (10.77.x or name.hearth), or Tailscale's while a PC still has it</span><span class="grow"></span>${tog(st.tailscale !== false, 'hd-tog', 'data-k="tailscale"')}</div>
     <div class="srow">Other allowed names<span class="d">device names on your home network that services may use (besides the Home server)</span><span class="grow"></span><input id="hd-hosts" class="mono" value="${esc((st.allowHosts || []).join(', '))}" placeholder="rog-ally, laptop" aria-label="Other allowed names"><button class="mini" data-a="hd-hosts">Save</button></div>
     ${hd.error ? `<div class="note warn">${esc(hd.error)}</div>` : ''}
     ${rows ? `<div class="srow"><b>Order</b><span class="d">tried top to bottom${st.order?.length ? '' : ' (your Nvidia PC first by default)'}</span></div>${rows}` : st.url && !hd.error ? '<div class="note">Press Test to list your devices.</div>' : ''}
@@ -3243,7 +3257,7 @@ function hearthBox() {
 }
 // The ComfyUI server box. The suggested address and model are only placeholders: nothing is
 // saved until he presses Save or picks something.
-const COMFY_SUGGEST = { url: 'http://chris-hearth.tail0e2082.ts.net:8188', checkpoint: 'NoobAI-XL-v1.1.safetensors' };
+const COMFY_SUGGEST = { url: 'http://chris-hearth.hearth:8188', checkpoint: 'NoobAI-XL-v1.1.safetensors' };
 const COMFY_SIZES = [['1024x1024', '1024 × 1024 (square, about 8 s)'], ['1344x768', '1344 × 768 (wide, about 13 s)'], ['768x1344', '768 × 1344 (tall, about 13 s)']];
 // Settings › Uncensored mode (2.2.1): one switch; the hard limits are listed and can't be changed.
 const ADULT_CHAT_SUGGEST = ['huihui_ai/qwen3-abliterated:30b-a3b', 'huihui_ai/qwen3-abliterated:14b', 'dolphin3:8b'];
@@ -3276,10 +3290,11 @@ function comfyBox() {
   const opts = [...new Set([...(list || []), ...(c.checkpoint ? [c.checkpoint] : [])])];
   const missing = c.checkpoint && list && !list.includes(c.checkpoint);
   const status = t ? (t.ok || t.gpu ? `<div class="note ${t.ok ? '' : 'warn'}" id="comfy-status">${icon(t.ok ? 'check' : 'flag', 'sm')}Online${t.version ? ` · ComfyUI ${esc(t.version)}` : ''}${t.gpu ? ` · ${esc(t.gpu)}` : ''}${t.vramTotal ? ` · <span id="comfy-vram">${((t.vramFree || 0) / GB).toFixed(1)} GB of ${(t.vramTotal / GB).toFixed(1)} GB graphics memory free</span>` : ''}${t.ok ? ` · ${t.checkpoints.length} model${t.checkpoints.length === 1 ? '' : 's'}` : ''}${t.message ? `<br>${esc(t.message)}` : ''}${t.low ? '<br>Graphics memory is low (another model may be loaded), so pictures may be slower. Nothing is unloaded unless you do it.' : ''}</div>` : `<div class="note bad" id="comfy-status">${icon('x', 'sm')}${esc(t.message || 'Not reachable.')}</div>`) : '';
-  return `<div class="box" id="comfy-server"><h3>${icon('eye', 'sm')}ComfyUI server</h3><p class="fine">Scene pictures in Characters chats (Generate scene). On this PC, your home network or Tailscale only, never the internet. Your GPU servers set up as ComfyUI and Hearth devices can make scenes too.</p>
-    <div class="srow">Address<span class="grow"></span><input id="comfy-url" class="mono" value="${esc(c.url || '')}" placeholder="${esc(COMFY_SUGGEST.url)}" aria-label="ComfyUI address"><button class="mini" data-a="comfy-url">Save</button><button class="mini" data-a="comfy-test" ${c.url ? '' : 'disabled'}>Test connection</button><button class="mini" data-a="comfy-list" ${c.url ? '' : 'disabled'}>Load models</button></div>
+  return `<div class="box" id="comfy-server"><h3>${icon('eye', 'sm')}ComfyUI server</h3><p class="fine">Scene pictures in Characters chats (Generate scene). On this PC, your home network or the Hearth network only, never the internet. With no address saved, ComfyUI on your devices is found by itself over the Hearth network. Your GPU servers set up as ComfyUI and Hearth devices can make scenes too.</p>
+    <div class="srow">Address<span class="grow"></span><input id="comfy-url" class="mono" value="${esc(c.url || '')}" placeholder="${esc(COMFY_SUGGEST.url)}" aria-label="ComfyUI address"><button class="mini" data-a="comfy-url">Save</button><button class="mini" data-a="comfy-test">Test connection</button><button class="mini" data-a="comfy-list">Load models</button></div>
+    ${t?.foundOn ? `<div class="note">${icon('check', 'sm')}Using ComfyUI on ${esc(t.foundOn)}, found by itself on ${t.via === 'tailscale' ? 'Tailscale' : 'the Hearth network'}${c.url ? '' : ' (no address saved)'}.</div>` : ''}${t?.moved ? `<div class="note warn">${esc(t.moved)}</div>` : ''}
     ${status}
-    <div class="srow">Default model<span class="d">${list ? `${list.length} checkpoint${list.length === 1 ? '' : 's'} on the server` : c.url ? 'press Test connection or Load models to see the server\'s checkpoints' : 'save the address first'}</span><span class="grow"></span><select data-a="comfy-ckpt" aria-label="Default model" ${opts.length ? '' : 'disabled'}><option value="">suggested: ${esc(COMFY_SUGGEST.checkpoint)} if the server has it, else its first</option>${opts.map((m) => `<option ${c.checkpoint === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></div>
+    <div class="srow">Default model<span class="d">${list ? `${list.length} checkpoint${list.length === 1 ? '' : 's'} on the server` : 'press Test connection or Load models to see the server\'s checkpoints'}</span><span class="grow"></span><select data-a="comfy-ckpt" aria-label="Default model" ${opts.length ? '' : 'disabled'}><option value="">suggested: ${esc(COMFY_SUGGEST.checkpoint)} if the server has it, else its first</option>${opts.map((m) => `<option ${c.checkpoint === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></div>
     ${missing ? `<div class="note warn">Your default model ${esc(c.checkpoint)} isn't on the server any more. Pick another one, or scenes will stop with "model missing".</div>` : ''}
     <div class="srow">Picture size<span class="d">bigger sizes fall apart without an upscaler, so they aren't offered</span><span class="grow"></span><select data-a="comfy-size" aria-label="Picture size"><option value="" ${c.size ? '' : 'selected'}>default: 1024 × 1024</option>${COMFY_SIZES.map(([id, label]) => `<option value="${id}" ${c.size === id ? 'selected' : ''}>${label}</option>`).join('')}</select></div>
     <div class="srow">Steps and CFG<span class="d">sampler euler_ancestral, scheduler normal</span><span class="grow"></span><input id="comfy-steps" class="mono" inputmode="numeric" style="width:5em" value="${esc(c.steps ?? '')}" placeholder="26" aria-label="Steps"><input id="comfy-cfg" class="mono" inputmode="decimal" style="width:5em" value="${esc(c.cfg ?? '')}" placeholder="5.5" aria-label="CFG"><button class="mini" data-a="comfy-tune">Save</button></div>
@@ -3779,7 +3794,7 @@ document.addEventListener('click', async (ev) => {
     case 'vsrv-save': {
       const f = voice.readServerForm();
       if (!f) return;
-      if (!String(f.url || '').trim()) { voice.state.srvErr = 'Type the server\'s address, like http://localhost:8880 or http://100.64.0.5:8880.'; return render(); }
+      if (!String(f.url || '').trim()) { voice.state.srvErr = 'Type the server\'s address, like http://localhost:8880 or http://nvidia-pc.hearth:8880.'; return render(); }
       const isNew = !f.id;
       const id = f.id || [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, '0')).join('');
       const r = await setSettings({ voice: { servers: voice.serverPatch(f, id) } });
@@ -4016,7 +4031,7 @@ document.addEventListener('click', async (ev) => {
     case 'server-remove': await call('teammatesRemoveServer', d.id); if (S.svModels) delete S.svModels[d.id]; await refreshMates(); return render();
     case 'server-models': await loadServerModels(d.id); return render();
     case 'hd-url': { hdAfter(await setSettings({ hearthDevices: { url: document.getElementById('hd-url')?.value || '' } })); S.hd = (await call('hearthStatus', { probe: true, fresh: true })) || S.hd; await refreshMates(); return render(); }
-    case 'hd-test': { toast('Asking your Home server…'); S.hd = (await call('hearthStatus', { probe: true, fresh: true })) || S.hd; toast(S.hd?.error ? 'The test didn\'t work (see Hearth devices).' : `${(S.hd?.devices || []).length} device${(S.hd?.devices || []).length === 1 ? '' : 's'} found.`); return render(); }
+    case 'hd-test': { toast('Looking for your devices…'); S.hd = (await call('hearthStatus', { probe: true, fresh: true })) || S.hd; toast(S.hd?.error ? 'The test didn\'t work (see Hearth devices).' : `${(S.hd?.devices || []).length} device${(S.hd?.devices || []).length === 1 ? '' : 's'} found.`); return render(); }
     case 'hd-code': { const v = document.getElementById('hd-code')?.value || ''; if (!v.trim()) return toast('Type the share code first.'); const r = await call('hearthShareCode', v); toast(r?.ok ? 'Share code saved (encrypted).' : r?.message || 'Not saved.'); S.hd = (await call('hearthStatus', { probe: true, fresh: true })) || S.hd; return render(); }
     case 'hd-code-remove': { await call('hearthShareCode', null); S.hd = (await call('hearthStatus', {})) || S.hd; return render(); }
     case 'hd-tog': { const st = S.hd?.settings || S.settings.hearthDevices || {}; hdAfter(await setSettings({ hearthDevices: { [d.k]: st[d.k] === false } })); return render(); }

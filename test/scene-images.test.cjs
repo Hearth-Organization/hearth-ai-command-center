@@ -164,7 +164,7 @@ test('rp:scene clear errors: nothing set up, ComfyUI offline, no checkpoints', a
   const x = setup();
   const c = x.p.cards.save(adult);
   const none = await x.handlers['rp:scene']('c0ffee12345', { cardIds: [c.id], prompt: 'Aria', source: 'comfy' });
-  assert.match(none.error.message, /Add your ComfyUI server/);
+  assert.match(none.error.message, /no address is saved.*add your ComfyUI server/);
   const off = setup({ comfy: { url: 'http://127.0.0.1:9', checkpoint: '' } });
   const c2 = off.p.cards.save(adult);
   const r = await off.handlers['rp:scene']('c0ffee12345', { cardIds: [c2.id], prompt: 'Aria', source: 'comfy' });

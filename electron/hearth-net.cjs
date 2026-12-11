@@ -38,12 +38,24 @@ function isTailscale(host) {
   if (/^fd7a:115c:a1e0:/i.test(h)) return true; // Tailscale's IPv6 range
   return /^[a-z0-9-]+(\.[a-z0-9-]+)*\.ts\.net$/.test(h);
 }
-// This PC, a home network, Tailscale, or a bare machine name (a name with no dots, or .local /
+// The Hearth network (Hearth Link, Dec 2026): each of the owner's devices has an address in 10.77.0.0/16 on
+// hearth0 and a name <device>.hearth. It replaces Tailscale; both count as his own devices during the move.
+function isHearthNet(host) {
+  const h = String(host || '').toLowerCase().replace(/\.$/, '');
+  const p = ipv4(h);
+  if (p) return p[0] === 10 && p[1] === 77;
+  return /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\.hearth$/.test(h);
+}
+// One of his own devices: the Hearth network, or Tailscale while a PC still has it.
+const isOwnDevice = (host) => isHearthNet(host) || isTailscale(host);
+// Which network an address is on, for the words the window shows: 'hearth' | 'tailscale' | null.
+const networkOf = (host) => (isHearthNet(host) ? 'hearth' : isTailscale(host) ? 'tailscale' : null);
+// This PC, a home network, the Hearth network, Tailscale, or a bare machine name (a name with no dots, or .local /
 // .lan / .home.arpa): the places the owner's own servers live. Public internet hosts are refused.
 function isPrivateHost(host) {
   const h = String(host || '').toLowerCase().replace(/\.$/, '');
   if (!h) return false;
-  if (h === 'localhost' || isTailscale(h)) return true;
+  if (h === 'localhost' || isOwnDevice(h)) return true;
   const p = ipv4(h);
   if (p) return p[0] === 127 || p[0] === 10 || (p[0] === 192 && p[1] === 168) || (p[0] === 172 && p[1] >= 16 && p[1] <= 31);
   if (net.isIPv6(h)) return h === '::1' || /^f[cd][0-9a-f]{2}:/i.test(h);
@@ -77,7 +89,7 @@ async function safeFetch(url, { init = {}, allow = () => false, timeoutMs = 1500
   const x = parseUrl(url);
   if (!x) return fail(`${name}: that address isn't a plain http:// or https:// address.`, 'blocked');
   const host = x.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (!allow(host)) return fail(`${name}: ${host} isn't allowed (only the device itself, Tailscale addresses, or names you allowed in Settings).`, 'blocked');
+  if (!allow(host)) return fail(`${name}: ${host} isn't allowed (only the device itself, your devices on the Hearth network, or names you allowed in Settings).`, 'blocked');
   const timer = AbortSignal.timeout(timeoutMs);
   let res;
   try {
@@ -86,7 +98,7 @@ async function safeFetch(url, { init = {}, allow = () => false, timeoutMs = 1500
     if (signal?.aborted) return fail('Stopped.', 'cancelled');
     if (e?.name === 'TimeoutError' || e?.name === 'AbortError' || e?.cause?.name === 'TimeoutError') return fail(`${name} took too long to answer.`, 'timeout');
     if (/redirect/i.test(`${e?.message || ''} ${e?.cause?.message || ''}`)) return fail(`${name} answered with a redirect. Redirects are never followed: use its direct address.`, 'redirect');
-    return fail(`Couldn't reach ${name} (${host}): ${e?.cause?.code || e?.cause?.message || e?.message || e}. Is it on, and on Tailscale?`, 'unreachable');
+    return fail(`Couldn't reach ${name} (${host}): ${e?.cause?.code || e?.cause?.message || e?.message || e}. Is it on, and on the Hearth network?`, 'unreachable');
   }
   if (isRedirect(res)) { try { await res.body?.cancel?.(); } catch {} return fail(`${name} answered with a redirect. Redirects are never followed: use its direct address.`, 'redirect'); }
   return { ok: true, res };
@@ -113,4 +125,4 @@ async function fetchJson(url, o = {}) {
   return { ok: true, json: j.json, status: r.res.status };
 }
 
-module.exports = { fail, parseUrl, cleanBase, hostOf, isTailscale, isPrivateHost, readCapped, readJson, safeFetch, fetchJson, isRedirect };
+module.exports = { fail, parseUrl, cleanBase, hostOf, isTailscale, isHearthNet, isOwnDevice, networkOf, isPrivateHost, readCapped, readJson, safeFetch, fetchJson, isRedirect };

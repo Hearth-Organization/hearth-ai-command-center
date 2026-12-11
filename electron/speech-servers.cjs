@@ -95,7 +95,7 @@ function checkServer(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return { ok: false, message: 'That speech server is empty.' };
   if (!ID_RE.test(String(v.id || ''))) return { ok: false, message: 'That speech server has a bad id.' };
   const url = cleanUrl(v.url);
-  if (!url) return { ok: false, message: 'The address must start with http:// or https:// (for example http://100.64.0.5:8880), with no user name or password in it.' };
+  if (!url) return { ok: false, message: 'The address must start with http:// or https:// (for example http://nvidia-pc.hearth:8880), with no user name or password in it.' };
   const api = Object.hasOwn(APIS, v.api) ? v.api : 'openai';
   const engine = APIS[api].engine || (ENGINES.includes(v.engine) ? v.engine : 'other');
   const name = String(v.name || '').replace(/[\0-\x1f]/g, ' ').trim().slice(0, 60) || APIS[api].label;
@@ -271,7 +271,7 @@ function reach(server, e) {
   const why = `${e?.cause?.message || ''} ${e?.message || ''}`;
   if (/redirect/i.test(why)) return redirected(server);
   if (e?.name === 'AbortError' || e?.name === 'TimeoutError' || e?.cause?.name === 'TimeoutError') return fail(`${server.name} took too long to answer.`, 'timeout');
-  return fail(`Couldn't reach ${server.name} at ${server.url}: ${e?.cause?.code || e?.cause?.message || e?.message || e}. Is the server running, and is that PC on (and on Tailscale)?`, 'unreachable');
+  return fail(`Couldn't reach ${server.name} at ${server.url}: ${e?.cause?.code || e?.cause?.message || e?.message || e}. Is the server running, and is that PC on (and on the Hearth network)?`, 'unreachable');
 }
 const statusFail = async (server, res) => fail(`${server.name}: ${await errText(res)}`, res.status === 401 || res.status === 403 ? 'auth' : 'failed');
 

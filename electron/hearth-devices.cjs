@@ -11,8 +11,10 @@
 // while it's gaming and handhelds on battery are skipped (both on by default); busy devices and
 // busy services are tried last; on an error or a timeout the next device is tried.
 // Every field a device sends is untrusted: names and lists are cleaned and capped, and a service
-// address is followed only when its host is the Home server's own host, a Tailscale address
-// (100.64.0.0/10, fd7a:115c:a1e0::/48 or *.ts.net, unless he turned that off) or a name he allowed.
+// address is followed only when its host is the Home server's own host, one of his own devices (the Hearth network:
+// 10.77.0.0/16 or *.hearth; and Tailscale while a PC still has it: 100.64.0.0/10, fd7a:115c:a1e0::/48 or *.ts.net),
+// unless he turned that off, or a name he allowed. The saved switch keeps its old name, `tailscale`, and now means
+// "your devices" (his settings never change by themselves).
 // Redirects are refused, every request has a timeout and every answer a size cap. The optional
 // share code lives in the encrypted secret store (never in settings) and is sent only to the
 // Home server and the devices' services, as the X-Hearth-Share-Code header.
@@ -20,7 +22,7 @@ const crypto = require('node:crypto');
 const hnet = require('./hearth-net.cjs');
 const comfy = require('./comfy.cjs');
 const speech = require('./speech-servers.cjs');
-const tailnet = require('./tailnet-scan.cjs');
+const network = require('./hearth-network.cjs');
 
 const PORT = 8189;
 const SHARE_HEADER = 'x-hearth-share-code';
@@ -36,7 +38,7 @@ const MAX_CHAT = 2 * 1024 * 1024;
 const MAX_STT = 25 * 1024 * 1024;
 const TIMEOUT = { list: 6000, chat: 120000, stt: 120000 };
 const CACHE_MS = 15000;
-// 3.14: what the Tailscale scan found is kept a minute (a scan asks every device).
+// 3.14: what the scan of his devices (the Hearth network, then Tailscale) found is kept a minute (it asks every device).
 const SCAN_CACHE_MS = 60000;
 
 // ---------- settings (read-time defaults; only what he changes is saved) ----------
@@ -115,6 +117,8 @@ function cleanDevice(d) {
     version: typeof d.version === 'string' ? d.version.slice(0, 40) : '',
     gaming: d.gaming === true,
     busy: d.busy === true,
+    // Which network the scan found it on (the Hearth network or, until it's retired, Tailscale).
+    ...(d.network === 'hearth' || d.network === 'tailscale' ? { network: d.network } : {}),
     battery: b,
     // An offline device's list is what it shared last time: never used.
     services: d.online === false ? [] : (Array.isArray(d.services) ? d.services : []).slice(0, 16).map(cleanService).filter(Boolean),
@@ -159,7 +163,7 @@ function plan(devices, kind, settings) {
   return { list: [...tryList, ...later], skipped };
 }
 
-// The hosts a service may live on: the Home server's host, Tailscale (if allowed), his names.
+// The hosts a service may live on: the Home server's host, his own devices (if allowed), his names.
 function allowFor(settings) {
   const s = cleanSettings(settings);
   const home = s.url ? hnet.hostOf(s.url) : null;
@@ -167,22 +171,30 @@ function allowFor(settings) {
     const h = String(host || '').toLowerCase().replace(/\.$/, '');
     if (!h) return false;
     if (home && h === home) return true;
-    if (s.tailscale && hnet.isTailscale(h)) return true;
+    if (s.tailscale && hnet.isOwnDevice(h)) return true;
     return s.allowHosts.includes(h);
   };
 }
 const allowedService = (svc, settings) => allowFor(settings)(hnet.hostOf(svc.url));
 const skipText = (skipped) => skipped.map((x) => `${x.device} (${x.why})`).join(', ');
 
-function createHearthDevices({ settings, secrets, fetchImpl = (...a) => fetch(...a), sleep, maxPolls, scanImpl = (o) => tailnet.scan(o) } = {}) {
+function createHearthDevices({ settings, secrets, fetchImpl = (...a) => fetch(...a), sleep, maxPolls, scanImpl = (o) => network.scan(o) } = {}) {
   const conf = () => cleanSettings(settings());
   const shareHeaders = () => { const c = secrets?.get?.(SHARE_SECRET); return c ? { [SHARE_HEADER]: c } : {}; };
   let cache = null;
-  // 3.14: devices were found (by the Home server or the Tailscale scan), so Hearth devices count as set up.
+  // 3.14: devices were found (by the Home server or the scan), so Hearth devices count as set up.
   let found = false;
+  // The last scan of his devices: what's on them (Ithil included) and the network state, for the window.
+  let lastScan = null;
+  async function rescan() {
+    const sc = await scanImpl({ fetchImpl });
+    lastScan = { at: Date.now(), ok: sc.ok, ithil: sc.ok && Array.isArray(sc.ithil) ? sc.ithil : [], devices: sc.ok ? cleanDevices({ devices: sc.devices }) : [], network: sc.network || null, kind: sc.ok ? null : sc.kind, message: sc.ok ? null : sc.message };
+    return sc;
+  }
 
-  // The device list: from the Home server when he set its address, else (3.14) found by itself on his own Tailscale
-  // devices (tailnet-scan.cjs); a saved address that doesn't answer falls back to the scan. Nothing found is saved.
+  // The device list: from the Home server when he set its address, else found by itself on his own devices (the Hearth
+  // network first, Tailscale only as a fallback: hearth-network.cjs); a saved address that doesn't answer falls back
+  // to the scan. Nothing found is saved.
   const decorate = (devices, s) => devices.map((d) => ({ ...d, services: d.services.map((x) => ({ ...x, allowed: allowedService(x, s) })) }));
   async function fromServer(s) {
     const allow = allowFor(s);
@@ -202,11 +214,11 @@ function createHearthDevices({ settings, secrets, fetchImpl = (...a) => fetch(..
       if (!out.ok && out.kind !== 'auth') { serverFail = out; out = null; }
     }
     if (!out) {
-      const sc = await scanImpl({ fetchImpl });
+      const sc = await rescan();
       const devices = sc.ok ? cleanDevices({ devices: sc.devices }) : [];
-      if (devices.length) out = { ok: true, devices: decorate(devices, s), found: 'scan', ...(serverFail ? { note: `${serverFail.message} Found your devices on Tailscale instead.` } : {}) };
+      if (devices.length) out = { ok: true, devices: decorate(devices, s), found: 'scan', ...(serverFail ? { note: `${serverFail.message} Found your devices on the Hearth network instead.` } : {}) };
       else if (serverFail) out = serverFail;
-      else if (sc.ok) out = hnet.fail(`None of your ${sc.asked} Tailscale device${sc.asked === 1 ? '' : 's'} shares its AI yet. On Hearth OS, Settings › Home server › AI devices › Share this device's AI.`, 'none');
+      else if (sc.ok) out = hnet.fail(`None of your ${sc.asked} device${sc.asked === 1 ? '' : 's'} on the Hearth network shares its AI or runs Ollama, ComfyUI or Kokoro yet. On Hearth OS, Settings › Home server › AI devices › Share this device's AI.`, 'none');
       else out = sc;
     }
     if (out.ok) cache = { at: Date.now(), url: key, r: out };
@@ -329,10 +341,13 @@ function createHearthDevices({ settings, secrets, fetchImpl = (...a) => fetch(..
     const out = { settings: s, shareCode: Boolean(secrets?.has?.(SHARE_SECRET)), configured: Boolean(s.url) || found };
     if (!probe) return out;
     const r = await discover({ fresh });
-    if (!r.ok) return { ...out, configured: Boolean(s.url), error: r.message, kind: r.kind };
+    // The Hearth network's state (on, off, Hearth Link missing), from the last scan: shown as it is, never guessed.
+    if (fresh && (!lastScan || r.found !== 'scan')) await rescan().catch(() => {});
+    const net = { network: lastScan?.network || null, ithil: foundIthil() };
+    if (!r.ok) return { ...out, ...net, configured: Boolean(s.url), error: r.message, kind: r.kind };
     const order = ordered(r.devices, s.order).map((d) => d.device);
     const has = (kind) => r.devices.some((d) => d.services.some((x) => x.kind === kind && x.healthy && x.allowed));
-    return { ...out, configured: true, found: r.found, ...(r.note ? { note: r.note } : {}), devices: r.devices, order, has: Object.fromEntries(KINDS.map((k) => [k, has(k)])) };
+    return { ...out, ...net, configured: true, found: r.found, ...(r.note ? { note: r.note } : {}), devices: r.devices, order, has: Object.fromEntries(KINDS.map((k) => [k, has(k)])) };
   }
   async function setShareCode(code) {
     if (code === null || code === '') { secrets.remove(SHARE_SECRET); forget(); return { ok: true, removed: true }; }
@@ -343,15 +358,29 @@ function createHearthDevices({ settings, secrets, fetchImpl = (...a) => fetch(..
     return { ok: true };
   }
   const configured = () => Boolean(conf().url) || found;
+  // What the last scan found, for the parts that connect by themselves (never saved):
+  // Ithil (Hearth AI) on one of his devices: { host, port, device, via } or null (the Hearth network first).
+  function foundIthil() {
+    const list = lastScan?.ithil || [];
+    const x = list.find((i) => i.via === 'hearth') || list[0];
+    return x ? { host: x.host, port: x.port, device: x.device, via: x.via } : null;
+  }
+  // The best ComfyUI on his devices (his order, a gaming PC skipped like any picture job): { url, device, via } or null.
+  function foundComfy() {
+    const devices = cache?.r?.devices || lastScan?.devices || [];
+    const x = plan(devices, 'image', conf()).list.find((y) => allowedService(y.service, conf()));
+    return x ? { url: x.service.url, device: x.device.device, via: x.device.network || hnet.networkOf(hnet.hostOf(x.service.url)) } : null;
+  }
   // 3.14: look for the devices at start and every few minutes (quiet; nothing is saved). Returns a stop function.
+  // The scan also runs when the Home server answered, so Ithil and the network's state are found too.
   function startScanning({ everyMs = 5 * 60 * 1000 } = {}) {
-    const run = () => discover({ fresh: true }).catch(() => {});
+    const run = () => discover({ fresh: true }).then((r) => (r?.found === 'scan' ? null : rescan())).catch(() => {});
     run();
     const t = setInterval(run, everyMs);
     t.unref?.();
     return () => clearInterval(t);
   }
-  return { discover, forget, chat, voices, speak, image, transcribe, status, setShareCode, configured, startScanning };
+  return { discover, forget, rescan, foundIthil, foundComfy, chat, voices, speak, image, transcribe, status, setShareCode, configured, startScanning };
 }
 
 module.exports = { createHearthDevices, cleanSettings, mergeSettings, cleanDevices, cleanDevice, ordered, plan, allowFor, isHandheld, onBattery, DEFAULTS, SHARE_HEADER, SHARE_SECRET, PORT };

@@ -1,12 +1,14 @@
-// 3.14: everything connects by itself (the owner, Nov 21, 2026): Hearth devices found on his own Tailscale devices
-// with no address (electron/tailnet-scan.cjs, electron/hearth-devices.cjs), and the keys read on every desktop
-// (electron/keyring-store.cjs).
+// 3.14: everything connects by itself (the owner, Nov 21, 2026): Hearth devices found on his own devices with no
+// address (since Dec 11, 2026 the Hearth network first and Tailscale only as a fallback: electron/hearth-network.cjs,
+// electron/tailnet-scan.cjs, electron/hearth-devices.cjs), and the keys read on every desktop (electron/keyring-store.cjs).
+// The Hearth network's own tests: test/hearth-network.test.cjs.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const scan = require('../electron/tailnet-scan.cjs');
+const network = require('../electron/hearth-network.cjs');
 const hd = require('../electron/hearth-devices.cjs');
 const ks = require('../electron/keyring-store.cjs');
 
@@ -26,28 +28,33 @@ const PC = { protocol: 1, device: 'chris-hearth', gaming: false, busy: false, av
   { kind: 'chat', engine: 'ollama', url: 'http://100.72.99.97:11434', models: ['qwen3:30b-a3b'], healthy: true },
 ] };
 
-test('the scan asks only this PC and the online devices of the same Tailscale account', () => {
+test('the Tailscale fallback asks only this PC and the online devices of the same Tailscale account, marked as Tailscale', () => {
   const ps = scan.peersFrom(STATUS);
   assert.deepStrictEqual(ps.map((p) => p.ip), ['100.81.119.69', '100.72.99.97', '100.76.68.83']);
   assert.ok(ps[0].self);
+  assert.ok(ps.every((p) => p.via === 'tailscale'));
   assert.deepStrictEqual(scan.peersFrom('not json'), []);
   assert.deepStrictEqual(scan.peersFrom('{}'), []);
 });
 
-test('no Tailscale: the scan says so plainly', async () => {
-  const r = await scan.scan({ execFileImpl: (c, a, o, cb) => cb(new Error('not found')) });
+test('no Hearth Link and no Tailscale: the scan says so plainly (Hearth Link missing), never a crash', async () => {
+  const r = await network.scan({ execFileImpl: (c, a, o, cb) => cb(Object.assign(new Error('not found'), { code: 'ENOENT' })) });
   assert.equal(r.ok, false);
-  assert.equal(r.kind, 'no_tailscale');
+  assert.equal(r.kind, 'no_network');
+  assert.match(r.message, /Hearth Link isn't on this PC/);
+  assert.doesNotMatch(r.message, /Tailscale/);
 });
 
 test('the scan reads each device\'s Hearth AI list on port 8189, and a device that doesn\'t answer is left out', async () => {
   const asked = [];
   const fetchImpl = async (url) => { asked.push(url); if (url.startsWith('http://100.72.99.97:8189/v1/hearth/ai')) return json(PC); throw Object.assign(new Error('refused'), { cause: { code: 'ECONNREFUSED' } }); };
-  const r = await scan.scan({ fetchImpl, list: scan.peersFrom(STATUS) });
+  const r = await network.scan({ fetchImpl, list: scan.peersFrom(STATUS) });
   assert.ok(r.ok);
   assert.equal(r.asked, 3);
   assert.deepStrictEqual(r.devices.map((d) => d.device), ['chris-hearth']);
-  assert.ok(asked.every((u) => /^http:\/\/100\.\d+\.\d+\.\d+:8189\/v1\/hearth\/ai$/.test(u)), asked.join(' '));
+  assert.equal(r.devices[0].network, 'tailscale', 'marked with the network it came from');
+  assert.ok(asked.every((u) => /^http:\/\/100\.\d+\.\d+\.\d+:(8189\/v1\/hearth\/ai|47860\/v1\/hello|11434\/api\/tags|8188\/system_stats|8880\/v1\/audio\/voices)$/.test(u)), asked.join(' '));
+  assert.ok(asked.filter((u) => u.includes(':8189/')).length === 3, 'each device is asked for its Hearth AI list');
 });
 
 test('no address set: Hearth devices are found by the scan and count as set up; nothing is saved', async () => {
@@ -59,7 +66,7 @@ test('no address set: Hearth devices are found by the scan and count as set up; 
   assert.ok(r.ok, r.message);
   assert.equal(r.found, 'scan');
   assert.deepStrictEqual(r.devices.map((d) => d.device), ['chris-hearth']);
-  assert.ok(r.devices[0].services.every((s) => s.allowed), 'Tailscale addresses are allowed');
+  assert.ok(r.devices[0].services.every((s) => s.allowed), 'his own devices\' addresses are allowed');
   assert.equal(h.configured(), true);
   const st = await h.status({ probe: true });
   assert.equal(st.configured, true);
@@ -74,7 +81,7 @@ test('a saved address that doesn\'t answer (like the wrong port) falls back to t
   const r = await h.discover();
   assert.ok(r.ok);
   assert.equal(r.found, 'scan');
-  assert.match(r.note, /Found your devices on Tailscale instead/);
+  assert.match(r.note, /Found your devices on the Hearth network instead/);
   assert.equal(settings.url, 'http://100.72.99.97:8188', 'his address is kept as he typed it');
   const auth = hd.createHearthDevices({ settings: () => ({ url: 'http://100.72.99.97:8189' }), secrets: { get: () => null, has: () => false }, fetchImpl: async () => json({ error: 'share code' }, 401), scanImpl: async () => { throw new Error('not asked'); } });
   const a = await auth.discover();

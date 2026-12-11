@@ -211,14 +211,14 @@ test('settings: defaults only when read; his change merges; a bad address saves 
   assert.deepStrictEqual(c2.map((c) => [c.key, c.to]), [['comfy.url', 'http://100.72.99.97:8188']]);
 });
 
-test('ComfyUI server setting: home network or Tailscale only; a new address clears the old model', () => {
+test('ComfyUI server setting: home network or his own devices only; a new address clears the old model', () => {
   assert.deepStrictEqual(comfy.cleanSettings(undefined), { url: '', checkpoint: '' });
   const s = comfy.mergeSettings({}, { url: 'http://100.72.99.97:8188' });
   assert.strictEqual(s.url, 'http://100.72.99.97:8188');
   const s2 = comfy.mergeSettings(s, { checkpoint: 'sdxl.safetensors' });
   assert.strictEqual(s2.checkpoint, 'sdxl.safetensors');
   assert.strictEqual(comfy.mergeSettings(s2, { url: 'http://192.168.1.20:8188' }).checkpoint, '');
-  assert.throws(() => comfy.mergeSettings({}, { url: 'https://comfy.example.com' }), /home network or Tailscale/);
+  assert.throws(() => comfy.mergeSettings({}, { url: 'https://comfy.example.com' }), /home network or the Hearth network/);
   assert.strictEqual(comfy.cleanSettings({ url: 'https://comfy.example.com' }).url, '', 'a hand-edited internet address is not used');
   assert.strictEqual(comfy.allowOnly('http://100.72.99.97:8188')('100.72.99.97'), true);
   assert.strictEqual(comfy.allowOnly('http://100.72.99.97:8188')('100.72.99.98'), false);
