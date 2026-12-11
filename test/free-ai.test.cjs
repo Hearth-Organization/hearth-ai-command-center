@@ -127,3 +127,19 @@ test('wired in everywhere: registry, routing, names, Settings', () => {
   assert.match(ui, /data-a="mate-key" data-v="free\.\$\{esc\(p\.id\)\}"/);
   assert.match(ui, /FreeLLMAPI \(github\.com\/tashfeenahmed\/freellmapi, MIT\)/);
 });
+
+test('1.18.1: NVIDIA and Cohere from the free AI list, tried after the others, each key only to its own host', async () => {
+  const ids = PROVIDERS.map((p) => p.id);
+  assert.deepEqual(ids.slice(-2), ['nvidia', 'cohere']);
+  assert.equal(base('nvidia'), 'https://integrate.api.nvidia.com/v1');
+  assert.equal(base('cohere'), 'https://api.cohere.ai/compatibility/v1');
+  for (const p of PROVIDERS) assert.match(p.base, /^https:\/\//, p.id);
+  const seen = [];
+  const store = new Map([['free.cohere', 'cohere-key-123456']]);
+  const secrets = { has: (k) => store.has(k), get: (k) => store.get(k), available: async () => true, set: async () => {}, remove: () => {} };
+  const ai = createFreeAi({ secrets, fetchImpl: async (u, init) => { seen.push([u, init.headers.authorization]); return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ choices: [{ message: { content: 'hi' } }] }) }; } });
+  const r = await ai.chat({ prompt: 'x' });
+  assert.equal(r.ok, true);
+  assert.deepEqual(seen, [['https://api.cohere.ai/compatibility/v1/chat/completions', 'Bearer cohere-key-123456']]);
+  assert.match(ai.status().providers.find((p) => p.id === 'nvidia').note, /1,000 free credits/);
+});

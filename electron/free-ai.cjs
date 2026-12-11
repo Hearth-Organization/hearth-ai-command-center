@@ -16,6 +16,12 @@ const PROVIDERS = [
   { id: 'google', name: 'Google AI Studio', base: 'https://generativelanguage.googleapis.com/v1beta/openai', keys: 'https://aistudio.google.com/apikey', prefer: ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'] },
   { id: 'mistral', name: 'Mistral', base: 'https://api.mistral.ai/v1', keys: 'https://console.mistral.ai/api-keys', prefer: ['mistral-small-latest', 'mistral-medium-latest', 'open-mistral-nemo'] },
   { id: 'openrouter', name: 'OpenRouter', base: 'https://openrouter.ai/api/v1', keys: 'https://openrouter.ai/keys', prefer: ['meta-llama/llama-3.3-70b-instruct:free', 'deepseek/deepseek-chat-v3-0324:free', 'qwen/qwen3-235b-a22b:free'], freeOnly: true },
+  // 1.18.1 (the owner, Dec 10: "add everything new from that Git link", github.com/RitOnchain/awesome-free-ai-apis):
+  // the well-known ones with a free key, checked on their own docs. Tried last: their free use runs out.
+  // NVIDIA: docs.api.nvidia.com (integrate.api.nvidia.com/v1); 1,000 free credits on sign-up, about 40 requests a minute.
+  { id: 'nvidia', name: 'NVIDIA', base: 'https://integrate.api.nvidia.com/v1', keys: 'https://build.nvidia.com/', note: '1,000 free credits when you sign up', prefer: ['meta/llama-3.3-70b-instruct', 'openai/gpt-oss-120b', 'deepseek-ai/deepseek-v4-flash'] },
+  // Cohere: docs.cohere.com/docs/compatibility-api; a trial key: 20 requests a minute, 1,000 a month.
+  { id: 'cohere', name: 'Cohere', base: 'https://api.cohere.ai/compatibility/v1', keys: 'https://dashboard.cohere.com/api-keys', note: 'trial key: 1,000 answers a month', prefer: ['command-a-plus-05-2026', 'command-a-03-2025', 'command-r-plus-08-2024'] },
 ];
 const IDS = PROVIDERS.map((p) => p.id);
 const byId = (id) => PROVIDERS.find((p) => p.id === id) || null;
@@ -106,7 +112,7 @@ function createFreeAi({ secrets, fetchImpl = (...a) => fetch(...a), now = () => 
   }
   function removeKey(id) { if (!byId(id)) throw new Error('bad provider'); secrets.remove(keyName(id)); models.delete(id); resting.delete(id); return { ok: true }; }
   function status() {
-    return { ready: ready(), providers: PROVIDERS.map((p) => ({ id: p.id, name: p.name, keys: p.keys, key: secrets.has(keyName(p.id)), model: models.get(p.id) || null, resting: (resting.get(p.id) || 0) > now() })) };
+    return { ready: ready(), providers: PROVIDERS.map((p) => ({ id: p.id, name: p.name, keys: p.keys, note: p.note || '', key: secrets.has(keyName(p.id)), model: models.get(p.id) || null, resting: (resting.get(p.id) || 0) > now() })) };
   }
   return { ready, chat, setKey, removeKey, status };
 }
