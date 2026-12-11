@@ -60,6 +60,12 @@ test('no other app\'s logo or pictures: the styles are colours only', () => {
   assert.doesNotMatch(src, /url\(|<svg|\.png|\.svg/);
   const css = read('src/styles.css');
   assert.doesNotMatch(css.slice(css.indexOf('1.18.1: Pick a style')), /url\(/);
+  // The owner's first pictures: the tile previews collapsed to nothing (the settings page centres button contents).
+  assert.match(css, /\.sty-pv \{ position: relative; width: 100%; align-self: stretch;/);
+  assert.match(css, /\.sty-tile \{ display: flex; flex-direction: column; align-items: stretch;/);
+  // And the ChatGPT, Grok and Gemini dark pictures: white text on their white or pale buttons.
+  const look = css.slice(css.indexOf('3.14: the Claude app look'));
+  for (const line of look.split('\n')) if (/background: var\(--(accent|btn)\)/.test(line)) assert.doesNotMatch(line, /(?<![-\w])color: (#fff|#ffffff|white)\b/, line);
 });
 
 test('the picker is in Settings › Appearance, every tile and swatch does something, and the checklist is in the repo', () => {
