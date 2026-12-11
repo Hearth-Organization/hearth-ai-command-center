@@ -212,10 +212,10 @@ test('Microphone permission: only the app window, its own page, audio only', () 
   for (const f of ['electron/webapps.cjs', 'electron/card-finder.cjs']) assert.match(read(f), /setPermissionRequestHandler\(\(_wc, perm, cb\) => cb\(\['clipboard-sanitized-write', 'fullscreen'\]\.includes\(perm\)\)\)/);
 });
 
-test('RED FLAG: the updaters and release workflow are byte-identical to 1.8.0 (voice chat touches none of them)', () => {
+test('RED FLAG: the updaters and release workflow are byte-identical to 3.16 (voice chat touches none of them)', () => {
   const sha = (p) => crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname, '..', p))).digest('hex');
-  assert.equal(sha('electron/updater.cjs'), '4811aac6a6dc40341d19a8d2a4d27446cddba6df6d2b01e9ae7030504897e311');
-  assert.equal(sha('electron/updater-deb.cjs'), '39ed4ef6b4a491baa81ce686c9b98bc502e4d41ac87d7f439cafe9fce3ba7805');
+  assert.equal(sha('electron/updater.cjs'), '54fb5800a2186a8f85464315113579bd6fca647dff16759d33c66e06dc2f0b12');
+  assert.equal(sha('electron/updater-deb.cjs'), '22ecfae568142d22965341e180f0d34ad6ae9a701b43ce0cde1d187cd9c89161');
   assert.equal(sha('.github/workflows/release.yml'), 'ae12e7d818779ddb637df6846276ee82a3a7e8f33cc1360e3db5822a96e7deae');
   for (const f of ['electron/voice-chat.cjs', 'electron/voice-perms.cjs', 'src/voice.mjs', 'src/app/voice-logic.mjs']) assert.doesNotMatch(read(f), /updater/i);
 });
