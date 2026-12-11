@@ -1650,3 +1650,18 @@ details.more-acct > summary { cursor: pointer; font-weight: 700; color: var(--st
 :root[data-design="claude"][data-answers="bubble"] .msg-a.nrow > .mbody > .who { margin-bottom: 2px; }
 /* Grok Bot's pill buttons (Share, Send) */
 :root[data-design="claude"][data-style="grokbot"] .btn.p, :root[data-design="claude"][data-style="grokbot"] .cl-send, :root[data-design="claude"][data-style="grokbot"] .tb { border-radius: 9999px; }
+/* 1.18.1 one-to-one (the owner, Dec 10: "make them a 1 to 1 with there app"): each app's side list width, send
+   button, message box edge, home line and answer spacing (src/looks.mjs ui). Claude keeps its own. */
+:root[data-design="claude"][data-style][data-side="full"] .side { width: var(--side-w, 288px); }
+:root[data-design="claude"][data-style] .cl-send { border-radius: var(--send-r, 9px); }
+:root[data-design="claude"][data-style] .composer.cl-box, :root[data-design="claude"][data-style] .dock .composer.cl-box { border-color: var(--box-border, var(--line-2)); box-shadow: var(--box-shadow, 0 4px 20px rgba(0, 0, 0, .12)); }
+:root[data-design="claude"][data-style] .cl-greet { font: 400 var(--greet-size, 38px)/1.2 var(--greet-font, var(--serif)); }
+:root[data-design="claude"][data-style]:not([data-style="claude"]) .cl-spark { display: none; }
+:root[data-design="claude"][data-style] .msg-a .text { line-height: var(--read-line, 1.65); }
+/* Gemini's coloured "Hello, name" */
+:root[data-design="claude"][data-greet="gradient"] .cl-greet { font-weight: 500; background: linear-gradient(74deg, #4285f4 0%, #9b72cb 25%, #d96570 50%, #d96570 60%, #9b72cb 80%, #4285f4 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* Perplexity: your question is the page's heading, not a bubble */
+:root[data-design="claude"][data-you="heading"] .uwrap.nrow { flex-direction: row; justify-content: flex-start; }
+:root[data-design="claude"][data-you="heading"] .uwrap.nrow > .cl-av.u { display: none; }
+:root[data-design="claude"][data-you="heading"] .uwrap.nrow > .msg-u { background: none; padding: 8px 0 0; max-width: 100%; font-size: 26px; line-height: 1.3; font-weight: 500; color: var(--strong); }
+:root[data-design="claude"][data-you="heading"] .uwrap.nrow > :not(.msg-u):not(.cl-av):not(.lbl) { justify-content: flex-start; }

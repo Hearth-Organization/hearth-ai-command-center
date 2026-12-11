@@ -98,3 +98,20 @@ test('each AI app style looks like its app: the side strip, answer bubbles and i
   assert.match(css, /:root\[data-design="claude"\]\[data-side="rail"\] \.side \{ width: 76px;/);
   assert.match(css, /:root\[data-design="claude"\]\[data-answers="bubble"\] \.msg-a\.nrow > \.mbody \{ background: var\(--panel\);/);
 });
+
+test('one to one with each app: its home line, send button, message box edge, and Perplexity\'s question heading (Dec 10)', async () => {
+  const { greetingFor, uiOf } = await import('../src/looks.mjs');
+  assert.equal(greetingFor('claude', 'D', 'Good evening, D'), 'Good evening, D', 'Claude keeps its greeting');
+  assert.equal(greetingFor('gemini', 'Dragongamer9', ''), 'Hello, Dragongamer9');
+  assert.equal(greetingFor('chatgpt', 'D', ''), 'What can I help with?');
+  assert.equal(uiOf('perplexity').you2, 'heading');
+  assert.equal(uiOf('gemini').gradient, true);
+  for (const id of ['chatgpt', 'grok', 'grokbot', 'gemini', 'perplexity', 'deepseek', 'lechat', 'copilot']) {
+    assert.ok(uiOf(id).greet, `${id} has its own home line`);
+    assert.doesNotMatch(uiOf(id).greet, /ChatGPT|Grok|Gemini|Perplexity|DeepSeek|Mistral|Copilot|Claude/, `${id}: no app names in its words`);
+  }
+  assert.match(main, /greetingFor\(styleIdOf\(\), ownerName\(\), `\$\{partOfDay\(\)\}, \$\{ownerName\(\)\}`\)/);
+  const css = read('src/styles.css');
+  assert.match(css, /\[data-you="heading"\] \.uwrap\.nrow > \.msg-u \{ background: none;/);
+  assert.match(css, /\[data-greet="gradient"\] \.cl-greet \{/);
+});

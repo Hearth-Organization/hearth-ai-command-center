@@ -11,7 +11,7 @@ import './vendor/highlight/github-dark.min.css';
 import { AGENTS, COLORS, TEAMMATE_IDS, UNFILTERED, MORE_IDS, MAKERS, BRIDGE, MORE_GROUPS, aliasOf } from './registry.mjs';
 import { icon } from './icons.mjs';
 import { tokensToCss, pickMode } from './theme.mjs';
-import { STYLES, STYLE_IDS, STYLE_GROUPS, ACCENTS, styleOf, modeFor, styleCss, uiOf } from './looks.mjs';
+import { STYLES, STYLE_IDS, STYLE_GROUPS, ACCENTS, styleOf, modeFor, styleCss, uiOf, greetingFor } from './looks.mjs';
 import { autoTitle, moveInGroup, dropInGroup } from './chats.mjs';
 import { groupChats, repoHint, greeting, fmtBytes, ago } from './app/groups.mjs';
 import { groupSteps } from './app/steps.mjs';
@@ -1355,7 +1355,7 @@ function sideClaude(groups, item, hidden, working) {
 }
 function homeClaude() {
   return `<div class="home cl-home">
-    <h1 class="cl-greet"><span class="cl-spark" aria-hidden="true">✻</span>${esc(partOfDay())}, ${esc(ownerName())}</h1>
+    <h1 class="cl-greet"><span class="cl-spark" aria-hidden="true">✻</span>${esc(greetingFor(styleIdOf(), ownerName(), `${partOfDay()}, ${ownerName()}`))}</h1>
     ${composer('How can the team help today?')}
     <div class="sugs">${QUICK.map(([ic, label], i) => `<button class="sug" data-a="quick" data-i="${i}">${icon(ic, 'sm')}${esc(label)}</button>`).join('')}<button class="sug" data-a="studio">${icon('pic', 'sm')}Make a picture or video</button></div>
     <div class="fine cl-status">${esc(signedInLine().replace(' signed in', ''))} ${live().length ? `${live().length === 1 ? 'is' : 'are'} ready` : ''} · builds and tests run in GitHub Actions · nothing reaches main without you</div>
@@ -3411,6 +3411,8 @@ function applyTheme() {
   const ui = uiOf(style);
   document.documentElement.dataset.side = ui.side;
   document.documentElement.dataset.answers = ui.answers;
+  document.documentElement.dataset.you = ui.you2;
+  document.documentElement.dataset.greet = ui.gradient ? 'gradient' : 'plain';
   document.documentElement.classList.toggle('reduce-motion', S.settings.reduceMotion === true);
   const set = (id, css) => { let el = document.getElementById(id); if (!el) { el = document.createElement('style'); el.id = id; document.head.appendChild(el); } el.textContent = css; };
   set('hearth-style', follow ? '' : styleCss(style, mode, S.settings.styleAccent || 'style'));

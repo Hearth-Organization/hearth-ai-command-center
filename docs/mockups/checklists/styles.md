@@ -28,6 +28,7 @@ Screenshots: `1.18.1-*.png` on the `ci/screenshots-out` branch.
 - [x] Grok — src/looks.mjs: "id: 'grok'"
 - [x] Grok Bot (the Grok Bot app from his screenshot: an icon strip, answers in bubbles, pill buttons) — src/looks.mjs: "id: 'grokbot'"
 - [x] Each AI app style looks like its app (the owner, Dec 10: "i want a app look alike style from Claude GPT Grokbot ect"): its side list or icon strip, answers plain or in bubbles, its own corners for your message, the message box and the side list, its answer text size — src/looks.mjs: "export const UI"; src/styles.css: "1.18.1 app layouts"
+- [x] One to one with each app (the owner, Dec 10: "make them a 1 to 1 with there app"): each app's home line (Gemini's coloured "Hello, name", ChatGPT's "What can I help with?"…), side list width, send button, message box edge, answer spacing; Perplexity shows your question as the heading — src/looks.mjs: "greetingFor"; src/styles.css: "1.18.1 one-to-one"
 - [x] Gemini — src/looks.mjs: "id: 'gemini'"
 - [x] Perplexity — src/looks.mjs: "id: 'perplexity'"
 - [x] DeepSeek — src/looks.mjs: "id: 'deepseek'"
