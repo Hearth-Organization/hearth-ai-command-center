@@ -1,6 +1,6 @@
 # Roadmap & current limitations
 
-## 1.18.2 (not released yet: waiting for the owner's OK)
+## 1.18.2 (released Dec 12, 2026)
 - Claude sign-in inside the app fixed: the site windows look like plain Chrome (Google refused Electron's), sign-in popups stay in the same profile, a refused or failed sign-in says why with Try again / Sign in another way, and Claude's email link can be pasted in (docs/CLAUDE-BRIDGE.md). (needs testing on a device)
 - My Claude session: opens the owner's Claude session page in the app; a message drop to the session (to-claude issues in his private hearth-logs repo, answers shown in the app; read when the session next runs). (needs testing on a device)
 - PDF export no longer blocks the default profile's network.
