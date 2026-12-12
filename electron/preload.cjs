@@ -308,6 +308,16 @@ contextBridge.exposeInMainWorld('hearth', {
   gitRelease: (opts) => ipcRenderer.invoke('git:release', opts),
   agentOpenSignin: (agent) => ipcRenderer.invoke('agents:openSignin', agent),
   openWeb: (provider) => ipcRenderer.invoke('web:open', provider),
+  // 1.18.2: Claude sign-in and "My Claude session" (its page, and the message drop through his GitHub).
+  claudeOpenSession: () => ipcRenderer.invoke('claude:openSession'),
+  claudeSignin: () => ipcRenderer.invoke('claude:signin'),
+  claudePasteLink: (text) => ipcRenderer.invoke('claude:pasteLink', text),
+  onClaudeOtherWay: (cb) => { const h = (_e, d) => cb(d); ipcRenderer.on('claude:otherWay', h); return () => ipcRenderer.removeListener('claude:otherWay', h); },
+  dropList: () => ipcRenderer.invoke('drop:list'),
+  dropThread: (n) => ipcRenderer.invoke('drop:thread', n),
+  dropPost: (msg) => ipcRenderer.invoke('drop:post', msg),
+  dropReply: (n, text) => ipcRenderer.invoke('drop:reply', n, text),
+  dropSetOpen: (n, open) => ipcRenderer.invoke('drop:setOpen', n, open),
   bridgeShow: (id) => ipcRenderer.invoke('bridge:show', id),
   openExport: (provider) => ipcRenderer.invoke('web:openExport', provider),
 

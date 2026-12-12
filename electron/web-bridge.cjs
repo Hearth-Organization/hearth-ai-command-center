@@ -189,6 +189,9 @@ function createWebBridge({ BrowserWindow, iconPath = undefined, now = () => Date
       webPreferences: { partition: `persist:web-${id}`, contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, backgroundThrottling: false },
     });
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    // 1.18.2: the same plain-Chrome user agent as the site's sign-in window (same profile), so a sign-in done here
+    // (Google included) isn't refused for looking like an embedded app.
+    require('./claude-signin.cjs').prepareSession(win.webContents.session);
     // Closing a bridge window he opened to watch or sign in only hides it, so an answer in progress isn't lost.
     if (typeof win.on === 'function') win.on('close', (e) => { if (!quitting) { e.preventDefault(); win.hide(); } });
     // A page that crashed (or was thrown away to save memory) gets a fresh window next time.

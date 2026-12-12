@@ -1,5 +1,11 @@
 # Roadmap & current limitations
 
+## 1.18.2 (not released yet: waiting for the owner's OK)
+- Claude sign-in inside the app fixed: the site windows look like plain Chrome (Google refused Electron's), sign-in popups stay in the same profile, a refused or failed sign-in says why with Try again / Sign in another way, and Claude's email link can be pasted in (docs/CLAUDE-BRIDGE.md). (needs testing on a device)
+- My Claude session: opens the owner's Claude session page in the app; a message drop to the session (to-claude issues in his private hearth-logs repo, answers shown in the app; read when the session next runs). (needs testing on a device)
+- PDF export no longer blocks the default profile's network.
+- In-app updates keep working (red flag).
+
 ## New in 3.15 (the owner's number, Nov 22, 2026)
 - Only the Claude app look (the owner: "BY default i want it to look like the claude app, and only the claude app"): the other looks and the Style choice are gone; Colour mode (Light, Dark, Match Hearth) is in its place. Fixed 3.14's Style pick of Claude app not sticking.
 - In-app updates keep working (red flag).

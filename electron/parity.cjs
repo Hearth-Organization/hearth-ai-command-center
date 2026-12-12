@@ -369,7 +369,9 @@ function register(d) {
     // PDF: the same page printed by a hidden window with no scripts and no network.
     const tmp = path.join(os.tmpdir(), `hearth-export-${uid()}.html`);
     fs.writeFileSync(tmp, html, { mode: 0o600 });
-    const w = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true, contextIsolation: true, nodeIntegration: false } });
+    // 1.18.2: its own throwaway profile. Before, the "block all network" rule below landed on the app's default
+    // profile and stayed there after the export, so every later web request in that profile was cancelled.
+    const w = new BrowserWindow({ show: false, webPreferences: { partition: 'hearth-pdf-export', javascript: false, sandbox: true, contextIsolation: true, nodeIntegration: false } });
     w.webContents.session.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (_d, cb) => cb({ cancel: true }));
     try {
       await w.loadFile(tmp);
