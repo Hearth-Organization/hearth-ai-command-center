@@ -37,6 +37,7 @@ import { STARTERS, characterOf, svgUrl, KIND_LABEL } from './app/characters.mjs'
 import { turnFor as ithilTurnFor, stateLine as ithilState, leadLines as ithilLeadLines, stationFor as ithilStation, SAGE } from './app/ithil.mjs';
 import { checkWord, CHECK_PROMPT, planCheck, runCheck, CHECK_ORDER, CHECK_LABEL, summary as checkSummary } from './app/rollcall.mjs';
 import { creditsHtml } from './app/credits.mjs';
+import { claudeSessionHtml } from './app/claude-session.mjs';
 import { voiceSettings, routeFor, isServer, serverIdOf, idOf, providerName, voiceLines, voiceMenu } from './app/voice-logic.mjs';
 import { studioView, queueHtml, requestFrom, filterItems } from './app/studio.mjs';
 import { defaultsFrom, prefsFor, prefsOf, samePrefs, applyPrefs, rememberPrefs } from './app/chat-prefs.mjs';
@@ -65,6 +66,8 @@ const APP_SIZES = [67, 75, 80, 90, 100, 115, 130, 150];
 const MEDIA_KEYS = [['google', 'Gemini API key', 'pictures (Gemini image model), Veo videos'], ['openai', 'OpenAI API key', 'pictures and edits (OpenAI Images), Sora videos; the same key as ChatGPT by API'], ['xai', 'xAI API key', 'Grok pictures'], ['mistral', 'Mistral API key', 'reading PDFs and scans (Mistral OCR)']];
 
 const S = {
+  // 1.18.2: My Claude session (src/app/claude-session.mjs): the message drop's threads and the message being written.
+  cs: { drop: {}, files: [], title: '', text: '', openThread: null, thread: null, sending: false, replying: false },
   view: 'home', tab: 'team', liveDrawer: (() => { try { return localStorage.getItem('hearth.v2.liveDrawer') !== '0'; } catch { return true; } })(), liveMode: (() => { try { const v = localStorage.getItem('hearth.v2.liveMode'); return ['cores', 'mesh', 'calm'].includes(v) ? v : null; } catch { return null; } })(),
   // Images & Videos (src/app/studio.mjs): the form, what the main process reported, the PC's status.
   studio: { f: { kind: 'image', count: 1 }, data: null, st: null, filter: 'all', shown: new Set(), models: null },
@@ -1194,6 +1197,7 @@ function renderSide() {
     <button class="navitem ${S.view === 'studio' ? 'on' : ''}" data-a="studio" title="Pictures and videos made on your PC (ComfyUI)">${icon('pic', 'sm')}Images &amp; Videos<span class="faint">${S.studio.data?.jobs?.length ? `${S.studio.data.jobs.length} on your PC` : ''}</span></button>
     <button class="navitem ${S.view === 'reverse' ? 'on' : ''}" data-a="reverse" title="Look inside programs with REA and your AI">${icon('code', 'sm')}Reverse Engineering<span class="faint">${S.re?.projects?.length ? S.re.projects.length : ''}</span></button>
     <button class="navitem hab ${S.view === 'habitat' ? 'on' : ''}" data-a="habitat" title="Your AI team's Habitat">${icon('home', 'sm')}Habitat<span class="faint">${esc(S.lastChat && entry(S.lastChat) ? entry(S.lastChat).title.slice(0, 22) : 'your team')}</span></button>
+    <button class="navitem ${S.view === 'claude' ? 'on' : ''}" data-a="claude-session" title="The Claude chat that runs your projects: open it, or leave it a message">${icon('chat', 'sm')}My Claude session</button>
     <button class="navitem" data-a="settings" title="Settings">${icon('gear', 'sm')}Settings</button>
     </div>
     <div class="list" id="chat-list">
@@ -1223,6 +1227,7 @@ function topbar() {
   const c = entry();
   if (S.view === 'studio') return `<span class="ttl">Images &amp; Videos</span><span class="grow"></span>`;
   if (S.view === 'reverse') return `<span class="ttl">Reverse Engineering</span><span class="grow"></span>`;
+  if (S.view === 'claude') return `<span class="ttl">My Claude session</span><span class="grow"></span><span class="cl-pill">Messages are read when the session next runs</span>`;
   if (S.view === 'desktop') return `<span class="ttl">Agent Desktop</span><span class="grow"></span><span class="cl-pill">Every action asks you first</span>`;
   if (S.view === 'live' && isClaude() && liveModeNow() === 'calm') return `<span class="ttl">Live</span><span class="grow"></span>${c ? `<button class="tb cl-tb" data-a="talk" title="Voice chat: talk with the team and hear the answers">${icon('mic', 'sm')}Talk to the team</button>` : ''}`;
   if (S.view === 'live') return `<span class="ttl">Live</span>${workStack(liveChat(), 26)}<span class="grow"></span>${c ? `<button class="tb" data-a="live-full" title="Open this chat with every message and tool">${icon('chat', 'sm')}Full chat</button>` : ''}<button class="tb" data-a="live-drawer" aria-pressed="${S.liveDrawer}" title="${S.liveDrawer ? 'Hide' : 'Show'} the chat on the right">${icon('panel', 'sm')}${S.liveDrawer ? 'Hide chat' : 'Show chat'}</button>`;
@@ -1270,6 +1275,7 @@ function renderMain(scroll = false) {
   else if (S.view === 'habitat') { const hv = viewHabitat(); html = `<div class="habwrap">${isClaude() ? hv.replace('<div class="hab-pop" hidden></div></div>', `<div class="hab-pop" hidden></div>${`<div class="cl-hab-pills"><button class="cl-hp" data-a="hab-act" data-v="journal">📓 Habitat journal</button><button class="cl-hp" data-a="hab-act" data-v="board">📌 Board: ${habitatNoteCount()} note${habitatNoteCount() === 1 ? '' : 's'}</button><span class="grow"></span><button class="cl-hp" data-a="hab-act" data-v="wave" title="Wave: each AI waves back">Wave 👋</button></div>`}</div>`) : hv}</div>`; dock = ''; }
   else if (S.view === 'studio') { stSync(); html = stHtml(); dock = ''; }
   else if (S.view === 'reverse') { html = reverseView(); dock = ''; }
+  else if (S.view === 'claude') { html = claudeSessionHtml(S.cs, S.settings); dock = ''; }
   else if (S.view === 'desktop') { html = deskView(); dock = ''; setTimeout(placeDeskMark, 0); }
   else if (S.view === 'live') { html = liveView(); dock = composer(isClaude() && liveModeNow() === 'calm' ? 'Say something, or type…' : S.open ? 'Talk to the team…' : 'What should the team work on?'); }
   else if (S.view === 'characters') { html = charactersView(); dock = ''; }
@@ -1328,6 +1334,7 @@ const CLAUDE_PLACES = [
   ['reverse', 'code', 'Reverse Engineering', 'reverse', () => S.view === 'reverse'],
   ['desktop', 'cpu', 'Agent Desktop', 'desk-page', () => S.view === 'desktop'],
   ['characters', 'user', 'Characters', 'characters', () => ['characters', 'card', 'lorebooks'].includes(S.view)],
+  ['claude', 'chat', 'My Claude session', 'claude-session', () => S.view === 'claude'],
 ];
 function signedInLine() {
   const on = TEAM_IDS.filter((a) => AGENTS[a] && ready(a) && !AGENTS[a].imagesOnly).map(aiName);
@@ -2655,6 +2662,11 @@ function acctDetail(a) {
     if (AGENTS[a]?.kind === 'cli' || AGENTS[a]?.kind === 'local' || a === 'ollama') bits.push(`<button class="mini" data-a="recheck" data-v="${a}">Re-check</button>`);
     if (AGENTS[a]?.kind === 'cli' && S.cli[a]?.installed) bits.push(`<button class="mini" data-a="signin" data-v="${a}">Sign in again</button>`);
   }
+  // 1.18.2: Claude's own site, signed in inside the Command Center (its Claude window), and My Claude session.
+  if (a === 'anthropic') {
+    bits.push(`<button class="mini" data-a="cl-signin" title="Claude's site in the Command Center's Claude window">Sign in on Claude's site</button><button class="mini" data-a="cl-paste" title="Claude's email sign-in: paste the link from the email">Paste a sign-in link</button>`);
+    bits.push(`<span class="fine cs-acct">My Claude session: <span class="mono">${esc(S.settings.claudeBridge?.sessionUrl || '')}</span> <button class="mini" data-a="cs-edit-url">Change</button> · messages go to <span class="mono">${esc(S.settings.claudeBridge?.repo || '')}</span> <button class="mini" data-a="cs-edit-repo">Change</button></span>`);
+  }
   if (BRIDGE_IDS.includes(a)) bits.push(`<span class="ac-br">Web sign-in ${tog(S.settings.webBridge?.[a] === true, 'bridge-toggle', `data-v="${a}" aria-label="Use my ${esc(makerName(a))} web sign-in"`)}<button class="mini" data-a="bridge-show" data-v="${a}" title="Open its window to sign in, or watch it work">Open</button></span>`);
   const what = BRIDGE.find(([x]) => x === a)?.[1] || AGENTS[a]?.tool || '';
   return `<div class="ac-exp"><span class="fine">${esc(what)}</span><span class="grow"></span>${bits.join('')}</div>`;
@@ -3479,6 +3491,51 @@ const mediaChat = (el) => el.closest('[data-msg]') ? S.open : (S.modal?.chatId |
 // Ask for a key or token in the app's own small dialog (Electron has no window.prompt, so the
 // old prompt silently returned nothing and keys could never be entered). Hidden input; the value
 // goes straight to the encrypted store and is never kept in the window.
+// 1.18.2: a plain one-line box (a link or an address): the same dialog as secretPrompt, shown as text.
+function textPrompt(label, { placeholder = 'Paste it here', value = '', note = '', ok = 'Save' } = {}) {
+  return new Promise((resolve) => {
+    const bg = document.createElement('div');
+    bg.className = 'modal-bg secret-bg';
+    bg.innerHTML = `<div class="modal secret-modal" role="dialog" aria-modal="true" aria-label="${esc(label)}"><h3>${esc(label)}</h3>${note ? `<p class="fine">${esc(note)}</p>` : ''}<input type="text" id="text-in" autocomplete="off" spellcheck="false" placeholder="${esc(placeholder)}" value="${esc(value)}"><div class="mft"><button class="btn ghost" id="text-cancel">Cancel</button><button class="btn p" id="text-ok">${esc(ok)}</button></div></div>`;
+    document.body.appendChild(bg);
+    const inp = bg.querySelector('#text-in');
+    const done = (v) => { document.removeEventListener('keydown', onKey, true); bg.remove(); resolve(v); };
+    const go = () => { const v = inp.value.trim(); done(v || null); };
+    const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(null); } else if (e.key === 'Enter' && document.activeElement === inp) { e.preventDefault(); e.stopPropagation(); go(); } };
+    document.addEventListener('keydown', onKey, true);
+    bg.querySelector('#text-cancel').addEventListener('click', (e) => { e.stopPropagation(); done(null); });
+    bg.querySelector('#text-ok').addEventListener('click', (e) => { e.stopPropagation(); go(); });
+    bg.addEventListener('click', (e) => { if (e.target === bg) done(null); });
+    setTimeout(() => inp.focus(), 0);
+  });
+}
+// 1.18.2: Claude's email sign-in. The link from Claude's email opens in the Command Center's Claude window, so the
+// sign-in lands there (opened in the normal browser it signs that browser in instead). Never saved.
+async function pasteSigninLink() {
+  const link = await textPrompt('Paste the sign-in link from Claude\'s email', { placeholder: 'https://claude.ai/magic-link#…', ok: 'Sign in', note: 'On Claude\'s sign-in page choose “Continue with email”. In the email Claude sends, right-click the sign-in button, choose Copy link, and paste it here. It opens in the Command Center\'s Claude window and isn\'t kept.' });
+  if (!link) return;
+  const r = await call('claudePasteLink', link);
+  if (r?.ok === false) { toast(r.message || 'That link couldn\'t be opened.'); return pasteSigninLink(); }
+  toast('Opened in the Claude window. If it says you\'re signed in, you\'re done.');
+}
+// My Claude session: keep what he's typing across redraws, and load the threads.
+function csSync() {
+  for (const [id, k] of [['cs-title', 'title'], ['cs-text', 'text'], ['cs-reply', 'replyText']]) { const el = document.getElementById(id); if (el) S.cs[k] = el.value; }
+}
+async function csLoad() {
+  S.cs.drop = { ...S.cs.drop, loading: true, err: null }; if (S.view === 'claude') render();
+  const r = await call('dropList');
+  S.cs.drop = r?.ok ? { items: r.items, at: new Date().toISOString(), loading: false, err: null } : { ...S.cs.drop, loading: false, err: { message: r?.message || 'The messages couldn\'t be loaded.', fix: r?.fix || 'retry' } };
+  if (S.cs.openThread) { const t = await call('dropThread', S.cs.openThread); if (t?.ok) S.cs.thread = t; }
+  if (S.view === 'claude') render();
+}
+async function openClaudeSession() { csSync(); S.view = 'claude'; S.open = null; S.pane = null; S.pop = null; render(true); return csLoad(); }
+const csPickFiles = () => new Promise((resolve) => {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true;
+  inp.addEventListener('change', async () => { const out = []; for (const f of [...(inp.files || [])]) out.push({ name: f.name, size: f.size, data: await f.arrayBuffer() }); resolve(out); });
+  inp.click();
+});
+
 function secretPrompt(label, { placeholder = 'Paste it here' } = {}) {
   return new Promise((resolve) => {
     const bg = document.createElement('div');
@@ -3628,6 +3685,48 @@ document.addEventListener('click', async (ev) => {
     case 'hab-act': if (!habitatOwnerAct(d.v)) toast('The Habitat is still starting.'); return;
     case 'desk-page': S.view = 'desktop'; S.open = null; S.pane = null; S.pop = null; render(true); { const k = await call('desktopStatus'); if (k && typeof k === 'object') S.desktop = { ...(S.desktop || {}), ...k }; } return render();
     case 'desk-ans': { const a0 = (S.deskAsks || []).find((a) => a.id === d.id); await call('desktopAnswer', d.id, d.v); S.deskAsks = (S.deskAsks || []).filter((a) => a.id !== d.id); if (a0) S.deskLog = [...(S.deskLog || []), { ...a0, how: d.v }].slice(-40); return S.view === 'desktop' ? render() : renderOverlay(); }
+    // 1.18.2: Claude sign-in and My Claude session
+    case 'claude-session': return openClaudeSession();
+    case 'cs-open': { const r = await call('claudeOpenSession'); if (r && r.ok === false) toast(r.message || 'The Claude window couldn\'t open.'); return; }
+    case 'cl-signin': { const r = await call('claudeSignin'); if (r && r.ok === false) toast(r.message || 'The Claude window couldn\'t open.'); return; }
+    case 'cl-paste': return pasteSigninLink();
+    case 'cs-settings': csSync(); S.view = 'settings'; S.tab = 'accounts'; S.acctOpen = 'anthropic'; render(true); return loadSection('accounts');
+    case 'cs-refresh': csSync(); return csLoad();
+    case 'cs-files': { csSync(); const got = await csPickFiles(); const all = [...S.cs.files, ...got]; if (all.length > 5) toast('Up to 5 files at a time.'); const big = all.find((f) => f.size > 10 * 1024 * 1024); if (big) toast(`${big.name} is bigger than 10 MB.`); S.cs.files = all.filter((f) => f.size <= 10 * 1024 * 1024).slice(0, 5); return render(); }
+    case 'cs-unfile': csSync(); S.cs.files = S.cs.files.filter((f) => f.name !== d.v); return render();
+    case 'cs-send': {
+      csSync();
+      if (!S.cs.text.trim() && !S.cs.files.length) return toast('Write a message or add a file first.');
+      S.cs.sending = true; render();
+      const r = await call('dropPost', { title: S.cs.title, text: S.cs.text, files: S.cs.files.map((f) => ({ name: f.name, data: f.data })) });
+      S.cs.sending = false;
+      if (r?.ok) { S.cs.title = ''; S.cs.text = ''; S.cs.files = []; toast('Sent. The session reads it the next time it runs; its answer shows up here.'); return csLoad(); }
+      S.cs.drop = { ...S.cs.drop, err: { message: r?.message || 'Not sent.', fix: r?.fix || 'retry' } };
+      return render();
+    }
+    case 'cs-thread': {
+      csSync();
+      const n = Number(d.v);
+      if (S.cs.openThread === n) { S.cs.openThread = null; return render(); }
+      S.cs.openThread = n; S.cs.thread = null; render();
+      const t = await call('dropThread', n);
+      if (t?.ok) S.cs.thread = t; else { S.cs.openThread = null; S.cs.drop = { ...S.cs.drop, err: { message: t?.message || 'That thread couldn\'t be loaded.', fix: t?.fix || 'retry' } }; }
+      return render();
+    }
+    case 'cs-reply': {
+      csSync();
+      const n = Number(d.v);
+      if (!String(S.cs.replyText || '').trim()) return toast('Write something first.');
+      S.cs.replying = true; render();
+      const r = await call('dropReply', n, S.cs.replyText);
+      S.cs.replying = false;
+      if (r?.ok) { S.cs.replyText = ''; toast('Added. The session reads it the next time it runs.'); return csLoad(); }
+      toast(r?.message || 'Not sent.'); return render();
+    }
+    case 'cs-state': { const r = await call('dropSetOpen', Number(d.v), d.k === 'open'); if (r?.ok === false) toast(r.message || 'Not changed.'); return csLoad(); }
+    case 'cs-github': if (/^https:\/\/github\.com\//.test(d.v || '')) window.open(d.v, '_blank'); return;
+    case 'cs-edit-url': { const v = await textPrompt('Your Claude session\'s page', { value: S.settings.claudeBridge?.sessionUrl || '', placeholder: 'https://claude.ai/code/session_…', note: 'The claude.ai address of the Claude chat or Claude Code session that runs your projects (copy it from your browser\'s address bar).' }); if (v) await setSettings({ claudeBridge: { sessionUrl: v } }); return; }
+    case 'cs-edit-repo': { const v = await textPrompt('Private repo for messages to the session', { value: S.settings.claudeBridge?.repo || '', placeholder: 'owner/name', note: 'Messages go there as GitHub issues labelled “to-claude”. Use a private repo the session can read.' }); if (v) await setSettings({ claudeBridge: { repo: v } }); return; }
     case 're-onoff': { const r = await call('reverseSetEnabled', d.v === '1'); if (r?.ok === false || r?.message) toast(r.message || 'Not saved.'); return openReverse(); }
     case 're-ghidra': { const r = await call('reversePickGhidra'); if (r && !r.canceled && (r.ok === false || r.message)) toast(r.message || 'Not saved.'); return openReverse(); }
     case 're-ghidra-clear': await call('reverseClearGhidra'); return openReverse();
@@ -4441,6 +4540,8 @@ async function boot() {
     applyTheme();
     setInterval(() => { if (S.view === 'live' && document.visibilityState !== 'hidden') renderMain(); }, 600);
     api.onThemeChanged?.((t) => { S.theme = t; applyTheme(); });
+    // 1.18.2: "Sign in another way" in the Claude window's sign-in message opens the paste-the-link box here.
+    api.onClaudeOtherWay?.(() => pasteSigninLink());
     window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
     S.web = S.settings.tools?.web !== false;
     S.build = S.settings.tools?.build !== false;

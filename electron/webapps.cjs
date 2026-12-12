@@ -1,3 +1,5 @@
+const signin = require('./claude-signin.cjs');
+
 // Providers' own official pages, opened in an in-app window (or your browser).
 // Only these fixed URLs can be opened; the renderer passes a provider id, never
 // a URL. Each provider gets its own persistent, sandboxed browser profile with no
@@ -54,14 +56,43 @@ function conversationUrl(provider, id) {
   return WEB[provider] || null;
 }
 
-function createWebWindows({ BrowserWindow, shell, iconPath }) {
+// 1.18.2: every site profile says it's plain Chrome (Google refused Electron's, so Claude's "Continue with Google"
+// dead-ended), sign-in popups stay in the same profile, and a refused or failed sign-in tells him what to do
+// (onTrouble: Try again / Sign in another way) instead of leaving a blank or refusing page. See claude-signin.cjs.
+function createWebWindows({ BrowserWindow, shell, iconPath, onTrouble = null, chromeVersion = undefined }) {
   const open = new Map();
-  return function openWeb(provider, url = null) {
+  const lastTrouble = new Map();
+  // Tells the main process once per problem (not again for the same page within 15 seconds).
+  function trouble(provider, win, t) {
+    if (!t || typeof onTrouble !== 'function') return;
+    const key = `${provider}:${t.kind}`;
+    const at = lastTrouble.get(key) || 0;
+    if (Date.now() - at < 15000) return;
+    lastTrouble.set(key, Date.now());
+    try { onTrouble({ provider, name: NAMES[provider] || provider, win, trouble: t, signin: SIGNIN[provider] || WEB[provider] }); } catch {}
+  }
+  // The same rules for the window and every sign-in popup it opens.
+  function wire(provider, win) {
+    const wc = win.webContents;
+    signin.prepareSession(wc.session, chromeVersion);
+    wc.setWindowOpenHandler(({ url: u }) => {
+      if (signin.popupAction(u) !== 'allow') return { action: 'deny' };
+      return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, webPreferences: { partition: `persist:web-${provider}`, contextIsolation: true, nodeIntegration: false, sandbox: true } } };
+    });
+    if (typeof wc.on !== 'function') return;
+    wc.on('did-create-window', (child) => wire(provider, child));
+    wc.on('will-navigate', (e, u) => { const a = signin.navAction(u); if (a !== 'allow') { e.preventDefault(); if (a === 'external') shell.openExternal(u); } });
+    wc.on('did-navigate', (_e, u) => trouble(provider, win, signin.troubleFor(u, '')));
+    wc.on('page-title-updated', (_e, title) => trouble(provider, win, signin.troubleFor(wc.getURL?.() || '', title)));
+    wc.on('did-fail-load', (_e, code, desc, u, isMainFrame) => { if (isMainFrame) trouble(provider, win, signin.loadTrouble(code, desc, u)); });
+  }
+  function openWeb(provider, url = null) {
     const start = url || WEB[provider];
     if (!start || !/^https:\/\//.test(start)) throw new Error('Unknown provider.');
     const existing = open.get(provider);
     if (existing && !existing.isDestroyed()) {
       if (url) existing.loadURL(url);
+      if (typeof existing.show === 'function') existing.show();
       existing.focus();
       return { ok: true };
     }
@@ -82,17 +113,14 @@ function createWebWindows({ BrowserWindow, shell, iconPath }) {
       },
     });
     // Sign-in popups (Google, Microsoft, Apple…) stay in the same sandboxed profile.
-    win.webContents.setWindowOpenHandler(({ url: u }) => {
-      if (!/^https:\/\//.test(u)) return { action: 'deny' };
-      return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, webPreferences: { partition: `persist:web-${provider}`, contextIsolation: true, nodeIntegration: false, sandbox: true } } };
-    });
-    win.webContents.on('will-navigate', (e, u) => { if (!/^https:\/\//.test(u)) { e.preventDefault(); if (/^mailto:/.test(u)) shell.openExternal(u); } });
+    wire(provider, win);
     win.webContents.session.setPermissionRequestHandler((_wc, perm, cb) => cb(['clipboard-sanitized-write', 'fullscreen'].includes(perm)));
     win.loadURL(start);
     win.on('closed', () => open.delete(provider));
     open.set(provider, win);
     return { ok: true };
-  };
+  }
+  return openWeb;
 }
 
 module.exports = { WEB, SIGNIN, EXPORT, NAMES, conversationUrl, createWebWindows };

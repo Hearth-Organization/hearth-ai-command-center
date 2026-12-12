@@ -1665,3 +1665,17 @@ details.more-acct > summary { cursor: pointer; font-weight: 700; color: var(--st
 :root[data-design="claude"][data-you="heading"] .uwrap.nrow > .cl-av.u { display: none; }
 :root[data-design="claude"][data-you="heading"] .uwrap.nrow > .msg-u { background: none; padding: 8px 0 0; max-width: 100%; font-size: 26px; line-height: 1.3; font-weight: 500; color: var(--strong); }
 :root[data-design="claude"][data-you="heading"] .uwrap.nrow > :not(.msg-u):not(.cl-av):not(.lbl) { justify-content: flex-start; }
+
+/* 1.18.2: My Claude session (src/app/claude-session.mjs) */
+.cs-page textarea, .cs-page input[type="text"], .cs-page input:not([type]) { width: 100%; box-sizing: border-box; margin: 4px 0 10px; }
+.cs-page .mono { word-break: break-all; }
+.cs-item { border-top: 1px solid var(--line, rgba(127, 127, 127, .25)); }
+.cs-item.dim { opacity: .7; }
+.cs-row { width: 100%; text-align: left; background: none; border: 0; color: inherit; cursor: pointer; padding: 8px 0; }
+.cs-row:focus-visible { outline: 2px solid var(--accent, #d97757); outline-offset: 2px; }
+.cs-thread { padding: 4px 0 12px 12px; }
+.cs-post { margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: rgba(127, 127, 127, .08); }
+.cs-post.cs-claude { background: rgba(217, 119, 87, .12); }
+.cs-who { display: flex; gap: 8px; align-items: baseline; margin-bottom: 4px; }
+.cs-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cs-acct { display: block; width: 100%; margin-top: 4px; }

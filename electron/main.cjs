@@ -21,6 +21,8 @@ const { createHistory } = require('./history.cjs');
 const theme = require('./theme.cjs');
 const web = require('./webapps.cjs');
 const webBridgeLib = require('./web-bridge.cjs');
+const claudeSignin = require('./claude-signin.cjs');
+const claudeDropLib = require('./claude-drop.cjs');
 let webBridge = null;
 const { LIVE_PROVIDERS } = require('./validate.cjs');
 const { cleanSavedLevels } = require('./ops/approval.cjs');
@@ -234,7 +236,14 @@ function normalSettings(s) {
     // Uncensored mode (2.2.1, electron/studio.cjs): off until the owner turns it on; the hard
     // limits stay on either way.
     uncensored: studioLib.cleanUncensored(s.uncensored),
+    // 1.18.2: "My Claude session": the claude.ai page of his Claude session and the private repo its message drop
+    // uses. Defaults filled in here at read time; saved only when he changes one.
+    claudeBridge: cleanClaudeBridge(s.claudeBridge),
   };
+}
+function cleanClaudeBridge(c) {
+  const o = c && typeof c === 'object' && !Array.isArray(c) ? c : {};
+  return { sessionUrl: claudeSignin.sessionUrl(o.sessionUrl) || claudeSignin.DEFAULT_SESSION_URL, repo: claudeDropLib.cleanRepo(o.repo) };
 }
 const MODEL_OK = /^[A-Za-z0-9._:\-/]{1,100}$/;
 function cleanTeammates(t) {
@@ -325,6 +334,23 @@ function readState() {
 function writeState(state) {
   validateState(state);
   return store.save(state);
+}
+
+// 1.18.2: a site window's sign-in was refused (Google: "This browser or app may not be secure") or its page didn't
+// load. Never a dead end: the message says what happened, with Try again and (for Claude) Sign in another way, which
+// opens the email sign-in and the Command Center's "Paste the sign-in link" box.
+async function webTrouble({ provider, name, win, trouble, signin }) {
+  if (!win || win.isDestroyed()) return;
+  const other = provider === 'anthropic';
+  const buttons = other ? ['Try again', 'Sign in another way', 'Close'] : ['Try again', 'Close'];
+  const { response } = await dialog.showMessageBox(win, { type: 'warning', title: `${name}: sign-in`, message: trouble.message, detail: other ? `${trouble.hint}\n\nSign in another way: on Claude's page choose "Continue with email". Claude emails you a sign-in link: copy it and paste it into the Command Center's box, and it opens here, signed in.` : 'Press Try again. If it keeps happening, use the site\'s own email sign-in instead of Google.', buttons, defaultId: 0, cancelId: buttons.length - 1, noLink: true }).catch(() => ({ response: buttons.length - 1 }));
+  if (win.isDestroyed()) return;
+  if (response === 0) { win.loadURL(signin).catch(() => {}); return; }
+  if (other && response === 1) {
+    win.loadURL(web.SIGNIN.anthropic).catch(() => {});
+    send('claude:otherWay', { provider });
+    if (mainWindow && !mainWindow.isDestroyed()) { mainWindow.show(); mainWindow.focus(); }
+  }
 }
 
 function send(channel, payload) {
@@ -612,6 +638,13 @@ function registerIpc() {
       if (!Number.isFinite(n) || n < 0 || n > 100000) throw new Error('Invalid amount');
       s.creditBudget = Math.round(n * 100) / 100;
     }
+    if ('claudeBridge' in patch) {
+      const c = patch.claudeBridge && typeof patch.claudeBridge === 'object' ? patch.claudeBridge : {};
+      const next = { ...s.claudeBridge };
+      if ('sessionUrl' in c) { const u = claudeSignin.sessionUrl(c.sessionUrl); if (!u) throw new Error('That isn\'t a claude.ai session or chat link (it should look like https://claude.ai/code/session_… or https://claude.ai/chat/…).'); next.sessionUrl = u; }
+      if ('repo' in c) { if (!claudeDropLib.validRepo(c.repo)) throw new Error('That isn\'t a GitHub repo (owner/name).'); next.repo = c.repo; }
+      s.claudeBridge = next;
+    }
     if ('webBridge' in patch) s.webBridge = webBridgeLib.cleanBridge({ ...webBridgeLib.cleanBridge(s.webBridge), ...(patch.webBridge && typeof patch.webBridge === 'object' ? patch.webBridge : {}) });
     if ('notify' in patch) s.notify = patch.notify === true;
     if ('autoRead' in patch) s.autoRead = patch.autoRead === true;
@@ -714,6 +747,26 @@ function registerIpc() {
   });
   // The provider's own chat site in a sandboxed in-app window (you sign in there).
   handle('web:open', (provider) => openWeb(String(provider)));
+  // 1.18.2: Claude's own site in its sign-in window (persist:web-anthropic): his session page, the sign-in page, and
+  // the email sign-in link he pastes (only claude.ai sign-in links; it's loaded there and never kept).
+  handle('claude:openSession', () => openWeb('anthropic', readSettings().claudeBridge.sessionUrl));
+  handle('claude:signin', () => openWeb('anthropic', web.SIGNIN.anthropic));
+  handle('claude:pasteLink', (text) => {
+    const u = claudeSignin.signinLink(text);
+    if (!u) return { ok: false, message: 'That isn\'t a Claude sign-in link. Copy the whole link from Claude\'s email (it starts with https://claude.ai/) and paste it again.' };
+    return openWeb('anthropic', u);
+  });
+  // 1.18.2: the message drop to his Claude session (electron/claude-drop.cjs), through his own GitHub sign-in.
+  const drop = claudeDropLib.createClaudeDrop({ ghBin: () => gitops.find('gh'), repo: () => readSettings().claudeBridge.repo, version: app.getVersion() });
+  handle('drop:list', () => drop.list());
+  handle('drop:thread', (n) => drop.thread(Number(n)));
+  handle('drop:post', (msg) => {
+    const m = msg && typeof msg === 'object' ? msg : {};
+    const files = (Array.isArray(m.files) ? m.files : []).slice(0, claudeDropLib.MAX_FILES + 1).map((f) => ({ name: String(f?.name || 'file'), data: f?.data }));
+    return drop.post({ title: String(m.title || ''), text: String(m.text || ''), files });
+  });
+  handle('drop:reply', (n, text) => drop.reply(Number(n), String(text || '')));
+  handle('drop:setOpen', (n, open) => drop.setOpen(Number(n), open === true));
   handle('screen:info', () => ({ scale: screenScale(), wayland: Boolean(process.env.WAYLAND_DISPLAY), zoom: zoomFor(readSettings(), screenScale()) }));
   handle('bridge:show', (id) => (webBridge ? webBridge.show(String(id)) : { ok: false }));
   handle('web:openExport', (provider) => {
@@ -1423,7 +1476,7 @@ app.whenReady().then(async () => {
   binding.setActive(ops.activeProjectId());
   chats = createChats(dataDir(), { onPurge: (id) => require('./media.cjs').removeChat(require('./media.cjs').mediaRoot(dataDir()), id) });
   history = createHistory(historyFile());
-  openWeb = web.createWebWindows({ BrowserWindow, shell, iconPath: path.join(__dirname, '..', 'dist', 'icon.png') });
+  openWeb = web.createWebWindows({ BrowserWindow, shell, iconPath: path.join(__dirname, '..', 'dist', 'icon.png'), onTrouble: webTrouble });
   webBridge = webBridgeLib.createWebBridge({ BrowserWindow, iconPath: path.join(__dirname, '..', 'dist', 'icon.png') });
   theme.watchTheme((t) => send('theme:changed', t));
   updater = createUpdater({ app, send });
