@@ -750,7 +750,10 @@ function registerIpc() {
   // 1.18.2: Claude's own site in its sign-in window (persist:web-anthropic): his session page, the sign-in page, and
   // the email sign-in link he pastes (only claude.ai sign-in links; it's loaded there and never kept).
   handle('claude:openSession', () => openWeb('anthropic', readSettings().claudeBridge.sessionUrl));
-  handle('claude:signin', () => openWeb('anthropic', web.SIGNIN.anthropic));
+  handle('claude:signin', async () => {
+    const result = await openWeb('anthropic', web.SIGNIN.anthropic);
+    return result?.ok === false ? result : { ok: true };
+  });
   handle('claude:pasteLink', (text) => {
     const u = claudeSignin.signinLink(text);
     if (!u) return { ok: false, message: 'That isn\'t a Claude sign-in link. Copy the whole link from Claude\'s email (it starts with https://claude.ai/) and paste it again.' };

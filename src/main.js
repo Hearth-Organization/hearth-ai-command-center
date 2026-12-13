@@ -2478,8 +2478,13 @@ function accountsClaude() {
   const r1 = (a) => {
     const st = statusOf(a) || {};
     const ok = ready(a);
-    const btn = ok ? `<button class="mini" data-a="acct-goto" data-v="${esc(a)}">${a === 'ollama' ? 'Connected' : 'Signed in'}</button>` : `<button class="mini p" data-a="acct-goto" data-v="${esc(a)}">${st.state === 'signin' ? 'Sign in' : 'Set up'}</button>`;
-    return row(`${dot(a)}${esc(aiName(a))}`, esc(st.label || (ok ? 'signed in' : 'not set up')), btn);
+    const claudeSignin = a === 'anthropic' && !ok && st.state === 'signin';
+    const failed = claudeSignin && S.claudeSigninFailed;
+    const btn = claudeSignin
+      ? `<button class="mini p" data-a="cl-signin" data-v="accounts">${failed ? 'Try again' : 'Sign in'}</button><button class="mini" data-a="cl-paste">Paste a sign-in link</button>`
+      : ok ? `<button class="mini" data-a="acct-goto" data-v="${esc(a)}">${a === 'ollama' ? 'Connected' : 'Signed in'}</button>` : `<button class="mini p" data-a="acct-goto" data-v="${esc(a)}">${st.state === 'signin' ? 'Sign in' : 'Set up'}</button>`;
+    const label = failed ? '<span role="alert">Couldn’t open Claude’s sign-in page.</span>' : esc(st.label || (ok ? 'signed in' : 'not set up'));
+    return row(`${dot(a)}${esc(aiName(a))}`, label, btn);
   };
   const ghRow = row(`<i class="cl-dot big" style="--c:rgb(120,120,120)"></i>GitHub`, esc(gh.ghUser ? `${gh.ghUser} · through the GitHub CLI` : 'not signed in'), gh.ghUser ? '<button class="mini" data-a="gh-recheck">Re-check</button>' : '<button class="mini p" data-a="gh-login">Sign in</button>');
   const ids = ['anthropic', 'openai', 'google'].filter((a) => AGENTS[a]);
@@ -3688,7 +3693,15 @@ document.addEventListener('click', async (ev) => {
     // 1.18.2: Claude sign-in and My Claude session
     case 'claude-session': return openClaudeSession();
     case 'cs-open': { const r = await call('claudeOpenSession'); if (r && r.ok === false) toast(r.message || 'The Claude window couldn\'t open.'); return; }
-    case 'cl-signin': { const r = await call('claudeSignin'); if (r && r.ok === false) toast(r.message || 'The Claude window couldn\'t open.'); return; }
+    case 'cl-signin': {
+      const r = await call('claudeSignin');
+      if (d.v !== 'accounts') {
+        if (!r?.ok) toast(r?.message || 'Couldn’t open Claude’s sign-in page.');
+        return;
+      }
+      S.claudeSigninFailed = !r?.ok;
+      return render();
+    }
     case 'cl-paste': return pasteSigninLink();
     case 'cs-settings': csSync(); S.view = 'settings'; S.tab = 'accounts'; S.acctOpen = 'anthropic'; render(true); return loadSection('accounts');
     case 'cs-refresh': csSync(); return csLoad();

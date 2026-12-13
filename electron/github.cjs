@@ -16,9 +16,11 @@ function createGithub({ ghBin }) {
   const fail = (r) => ({ ok: false, message: (r.err || r.out || 'failed').split('\n').filter(Boolean).slice(-1)[0] });
 
   async function repos() {
-    const r = await gh(['repo', 'list', '--limit', '200', '--json', 'nameWithOwner,isPrivate,pushedAt,defaultBranchRef,description']);
+    const r = await gh(['api', '--paginate', '--slurp', 'user/repos?affiliation=owner,collaborator,organization_member&sort=pushed&per_page=100']);
     if (!r.ok) return fail(r);
-    return { ok: true, repos: parseRepos(json(r)) };
+    const pages = json(r);
+    if (!Array.isArray(pages)) return { ok: false, message: 'GitHub sent a repo list the app couldn’t read.' };
+    return { ok: true, repos: parseRepos(pages.flat()) };
   }
   async function branches(repo) {
     if (!validRepo(repo)) return { ok: false, message: 'Bad repo.' };
@@ -91,10 +93,10 @@ function createGithub({ ghBin }) {
 
 function parseRepos(list) {
   return (Array.isArray(list) ? list : []).map((r) => ({
-    full: String(r?.nameWithOwner || ''),
-    private: r?.isPrivate === true,
-    pushedAt: r?.pushedAt || null,
-    default: r?.defaultBranchRef?.name || null,
+    full: String(r?.full_name || ''),
+    private: r?.private === true,
+    pushedAt: r?.pushed_at || null,
+    default: r?.default_branch || null,
     description: String(r?.description || '').slice(0, 200),
   })).filter((r) => validRepo(r.full)).sort((a, b) => String(b.pushedAt || '').localeCompare(String(a.pushedAt || '')));
 }
