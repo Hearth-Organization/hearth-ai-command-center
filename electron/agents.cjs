@@ -475,6 +475,17 @@ function builderReady(agent) {
   try { const j = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.claude.json'), 'utf8')); return Boolean(j?.mcpServers?.[agent]); } catch { return false; }
 }
 
+// ChatGPT works like Claude here (the owner, Dec 20, 2026: "get Hearth OS setup to were GPT can Control and do
+// everything you can do as well"). Claude Code reads CLAUDE.md and its commands reach the internet in 'standard' turns
+// (its auto permission mode); Codex reads AGENTS.md and its workspace-write sandbox has no network unless told. So
+// Codex reads CLAUDE.md where a folder has no AGENTS.md, and in 'standard' turns its sandbox may use the network (gh,
+// git push, downloads), still sandboxed. 'read' stays read-only; 'full' already has no sandbox.
+function codexParity(mode) {
+  const args = ['-c', 'project_doc_fallback_filenames=["CLAUDE.md"]'];
+  if (mode === 'standard') args.push('-c', 'sandbox_workspace_write.network_access=true');
+  return args;
+}
+
 async function runAgent({ agent, prompt, cwd, mode = 'read', model, timeoutMs, signal, bin, extraDirs = [], resumeId = null, images = [], onData, extraEnv = null, onEvent = null, claude = null, web = null, mcp = null, quickChecks = [], test = false, runDir = null }) {
   // quickChecks: the owner's quick checks (Gemini and Mistral get them as their allow-list).
   // test: the Test Team button's run (may also remove the one file it made).
@@ -536,6 +547,7 @@ async function runAgent({ agent, prompt, cwd, mode = 'read', model, timeoutMs, s
     if (mode === 'full') args.push('--dangerously-bypass-approvals-and-sandbox');
     else if (mode === 'standard') args.push('--approve-for-me');
     else args.push('-s', 'read-only');
+    args.push(...codexParity(mode));
     if (mode !== 'read') for (const d of dirs) args.push('--add-dir', d);
     if (model) args.push('-m', model);
     // Web toggle on: Codex's own web search tool. Connectors: its mcp_servers config.
@@ -795,4 +807,4 @@ async function install(list, { fetchImpl } = {}) {
   return r.ok ? { ...r, agents: plan.agents, plan: plan.plan } : r;
 }
 
-module.exports = { parseCli, builderPrompt, builderReady, agyRefusalDetail, isAgy, capArgPrompt, ARG_PROMPT_LIMIT, imageInputs, runAgent, status, login, logout, install, openTerminal, findBinary, isLimit, resetHint, parseClaude, parseGemini, parseCodexEvents, parseGrok, parseVibe, lastJson, run, searchDirs, BIN, CLI_AGENTS, NPM_PACKAGE, execFile };
+module.exports = { codexParity, parseCli, builderPrompt, builderReady, agyRefusalDetail, isAgy, capArgPrompt, ARG_PROMPT_LIMIT, imageInputs, runAgent, status, login, logout, install, openTerminal, findBinary, isLimit, resetHint, parseClaude, parseGemini, parseCodexEvents, parseGrok, parseVibe, lastJson, run, searchDirs, BIN, CLI_AGENTS, NPM_PACKAGE, execFile };

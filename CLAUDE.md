@@ -8,3 +8,5 @@
 - **Settings never change by themselves.** Only the owner changes them.
 
 Also: no merges to main, tags or releases without the owner's approval. Tests run in CI (`node --test test/*.test.*`).
+
+Every AI works by these rules: `AGENTS.md` is this file for ChatGPT, Codex and Grok, made by `node ci/agents-md.cjs` (run it after changing this file; `test/agents-md.test.cjs` fails when they differ).
