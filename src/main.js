@@ -34,7 +34,7 @@ import { createVoice } from './voice.mjs';
 import { liveStageHtml, miniCore, coreHtml as liveCoreHtml, coreOf as liveCoreOf, LIVE_AIS, MAKER_IDS } from './live.mjs';
 import { meshState, meshHtml } from './live-mesh.mjs';
 import { STARTERS, characterOf, svgUrl, KIND_LABEL } from './app/characters.mjs';
-import { turnFor as ithilTurnFor, stateLine as ithilState, leadLines as ithilLeadLines, stationFor as ithilStation, SAGE } from './app/ithil.mjs';
+import { turnFor as ithilTurnFor, stateLine as ithilState, leadLines as ithilLeadLines, stationFor as ithilStation, placeOf as ithilPlace, SAGE } from './app/ithil.mjs';
 import { checkWord, CHECK_PROMPT, planCheck, runCheck, CHECK_ORDER, CHECK_LABEL, summary as checkSummary } from './app/rollcall.mjs';
 import { creditsHtml } from './app/credits.mjs';
 import { claudeSessionHtml } from './app/claude-session.mjs';
@@ -1472,7 +1472,7 @@ function liveWho() {
   // 3.9: Ithil from Hearth AI's live events: working on a task, awake (with her mood), or asleep / resting / offline.
   if ((S.settings.ithil || {}).cores === false) { const i = out.findIndex((w) => w.id === 'ithil'); if (i >= 0) out.splice(i, 1); }
   const ith = out.find((w) => w.id === 'ithil');
-  if (ith) { const it = ithilStation(S.ithil.status, S.ithil.thought); Object.assign(ith, { state: busyBy.has('ithil') || it.busy ? 'working' : it.online && it.state === 'awake' ? (it.think ? 'speaking' : 'ready') : 'off', status: it.online ? `${it.mood || it.state}${it.thought ? ` · “${it.thought.slice(0, 80)}”` : ''}` : it.label }); }
+  if (ith) { const it = ithilStation(S.ithil.status, S.ithil.thought); Object.assign(ith, { state: busyBy.has('ithil') || it.busy ? 'working' : it.online && it.state === 'awake' ? (it.think ? 'speaking' : 'ready') : 'off', status: it.online ? `${it.mood || it.state}${it.place ? ` · ${it.place}` : ''}${it.thought ? ` · “${it.thought.slice(0, 80)}”` : ''}` : it.label }); }
   const pc = S.studio.st;
   const jobs = (S.studio.data?.jobs || []).filter((j) => ['running', 'queued'].includes(j.state)).length;
   out.push({ id: 'comfy', name: 'ComfyUI', state: jobs ? 'working' : pc?.ok ? 'ready' : 'off', status: jobs ? `making ${jobs}` : pc?.ok ? `ready${pc.host ? ` · ${pc.host}` : ''}` : 'not set up', action: 'live-pick' });
@@ -2575,7 +2575,7 @@ const PAGES = {
     const ids = TEAM_IDS.filter((a) => AGENTS[a]);
     const on = ids.filter((a) => t.members.includes(a)).length;
     const r1 = (a) => {
-      const st = a === 'ithil' ? (S.ithil.status?.online ? `Hearth AI · ${S.ithil.status.state || 'awake'}` : 'Hearth AI · offline') : ready(a) ? 'ready' : statusOf(a).label;
+      const st = a === 'ithil' ? (S.ithil.status?.online ? `Hearth AI ${ithilPlace(S.ithil.status)} · ${S.ithil.status.state || 'awake'}`.replace('  ', ' ') : 'Hearth AI · offline') : ready(a) ? 'ready' : statusOf(a).label;
       const role = a === t.lead ? ' · lead' : a === t.reviewer ? ' · reviewer' : '';
       const fix = !ready(a) && statusOf(a).state !== 'connected' && ['cli', 'signin'].includes(statusOf(a).state) && a !== 'ithil';
       const right = fix ? `<button class="mini" data-a="acct-goto" data-v="${esc(a)}">${statusOf(a).state === 'signin' ? 'Sign in' : 'Set up'}</button>` : tog(t.members.includes(a), 'team-member', `data-v="${esc(a)}"`);
@@ -2692,7 +2692,7 @@ function accountsGroups() {
     if (!ids.length) return '';
     const rows = ids.map((a) => {
       const [good, status, , act] = a === 'ithil' ? [Boolean(S.ithil.status?.online), S.ithil.status?.online ? 'connected' : 'offline', '', null] : acctState(a);
-      const sub = a === 'ithil' ? 'Hearth AI · see the Ithil tab' : (AGENTS[a]?.vendor || (MAKER_IDS.includes(a) ? 'pictures and videos' : ''));
+      const sub = a === 'ithil' ? `Hearth AI ${ithilPlace(S.ithil.status)} · see the Ithil tab`.replace('  ', ' ') : (AGENTS[a]?.vendor || (MAKER_IDS.includes(a) ? 'pictures and videos' : ''));
       const right = act ? `${good ? `<span class="tagp">${esc(status.toLowerCase())}</span>` : ''}<button class="mini" data-a="${esc(act[0])}" data-v="${esc(a)}">${esc(act[1])}</button>` : `<span class="tagp ${good ? '' : 'w'}">${esc(status.toLowerCase())}</span>${/key/i.test(status) ? `<button class="mini" data-a="set-key" data-v="${esc(a)}">Change</button>` : ''}`;
       return `<div class="srow">${mono(a, 'sm')}<span class="t2"><b>${esc(makerName(a))}</b><span class="d">${esc(sub)}</span></span><span class="grow"></span>${right}</div>`;
     }).join('');
@@ -3211,7 +3211,7 @@ function ithilBox() {
   const where = info.source === 'network' && info.typedHost ? `${info.foundOn} on ${net}, found by itself (your ${info.typedHost} didn't answer; it's kept)${key}` : conf.host ? `${conf.host}:${conf.port || 47860} (typed here)` : info.source === 'file' ? 'this PC (from ~/HearthAI/connect.json)' : info.source === 'network' ? `${info.foundOn} on ${net}, found by itself${key}` : 'not found yet: not on this PC, and not on your devices over the Hearth network (is Hearth AI running there, and the Hearth network on?)';
   const d = st?.drives || {};
   const bars = st?.online ? ['curiosity', 'energy', 'confidence', 'satisfaction', 'boredom', 'frustration'].filter((k) => d[k] !== null && d[k] !== undefined).map((k) => `<span class="ith-drive" title="${k} ${d[k]}"><i style="width:${d[k]}%"></i>${k}</span>`).join('') : '';
-  const now = `${st?.online ? 'connected' : 'offline'} · ${l.label}${st?.online && st.mood ? ` · feels ${st.mood}` : ''}${st?.version ? ` · Hearth AI ${st.version}` : ''}`;
+  const now = `${st?.online ? `connected${ithilPlace(st) ? ` ${ithilPlace(st)}` : ''}` : 'offline'} · ${l.label}${st?.online && st.mood ? ` · feels ${st.mood}` : ''}${st?.version ? ` · Hearth AI ${st.version}` : ''}`;
   return `<div class="box" id="acct-ithil"><h3>${icon('moon', 'sm')}Ithil (Hearth AI)</h3>
     <p class="fine">Ithil runs in the Hearth AI app on your Nvidia PC. On your other devices she is found by herself over the Hearth network, with no key when Hearth AI lets your Hearth devices in. A host or key typed here is used first.</p>
     <div class="srow">${mono('ithil', 'sm')}<span class="t2"><b>Now</b><span class="d"><b class="${st?.online ? (l.ok ? 'ok' : 'warn') : 'bad'}">${esc(now)}</b></span></span><span class="grow"></span><button class="mini" data-a="ithil-test" ${I.testing ? 'disabled' : ''}>${I.testing ? 'Testing…' : 'Test connection'}</button></div>
@@ -4649,7 +4649,8 @@ function ithilRedraw() {
   const t = Date.now();
   if (t - ithilDrawn < 900) return;
   ithilDrawn = t;
-  if (S.view === 'live' || (S.view === 'settings' && S.tab === 'accounts')) renderMain(); else renderSide();
+  // (never while he's typing her host or key: drawing again would empty the box)
+  if (S.view === 'live' || (S.view === 'settings' && ['accounts', 'ithil', 'team'].includes(S.tab) && document.activeElement?.tagName !== 'INPUT')) renderMain(); else renderSide();
 }
 async function ithilAvatar(expr = '') {
   const r = await call('ithilAvatar', { expression: expr });
@@ -4670,10 +4671,12 @@ async function ithilInit() {
       const was = S.ithil.status;
       S.ithil.status = ev.status;
       if (ev.status.online && ev.status.expression !== S.ithil.avatarExpr) ithilAvatar(ev.status.expression).then(ithilRedraw);
+      if (!was || was.source !== ev.status.source || was.foundOn !== ev.status.foundOn) call('ithilInfo').then((i) => { S.ithil.info = i; ithilRedraw(); });
       if (!was || was.online !== ev.status.online || was.state !== ev.status.state || was.busy !== ev.status.busy || was.mood !== ev.status.mood || S.view === 'live') ithilRedraw();
     } else if (ev?.type === 'thought' && ev.text) { S.ithil.thought = { text: ev.text, at: ev.at, got: Date.now() }; if (S.view === 'live') ithilRedraw(); }
   });
-  // The live stream only while she's on the team or Hearth AI answers (it reconnects by itself, slowly when she's off).
-  if (team().members.includes('ithil') || st?.online || S.ithil.info?.source !== 'none') call('ithilWatch', true);
+  // Always followed, so she shows up by herself when Hearth AI is opened on any of his devices (it reconnects by itself,
+  // slowly when she's off: electron/ithil.cjs).
+  call('ithilWatch', true);
   render();
 }

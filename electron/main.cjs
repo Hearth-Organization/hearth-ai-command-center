@@ -1388,7 +1388,7 @@ async function apiCall(agent, model, prompt, signal, opts = {}) {
 let ithil = null;
 // Dec 11, 2026: with no host typed and no connect.json here, she is found by herself on his devices over the Hearth
 // network (the scan in electron/hearth-network.cjs, run by Hearth devices); nothing found is saved.
-const ithilApi = () => (ithil ||= ithilLib.createIthil({ settings: () => readSettings().ithil, secrets, send, findHost: () => parityApi?.hearth?.foundIthil?.() || null }));
+const ithilApi = () => (ithil ||= ithilLib.createIthil({ settings: () => readSettings().ithil, secrets, send, findHost: () => parityApi?.hearth?.foundIthil?.() || null, look: () => parityApi?.hearth?.rescan?.() }));
 async function ithilTurn(prompt, signal, opts = {}) {
   const o = opts.ithil && typeof opts.ithil === 'object' ? opts.ithil : {};
   const text = String(o.text || '').slice(0, 20000);

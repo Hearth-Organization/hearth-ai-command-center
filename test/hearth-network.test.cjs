@@ -357,3 +357,87 @@ test('Ithil keyless: a key or host he typed still wins and is never overwritten'
   const it3 = ithilLib.createIthil({ settings: () => settings, secrets: keyStore(null), readFile: noFile, findHost: () => ({ host: '10.77.0.2', port: 47860, device: 'chris-hearth', via: 'hearth', keyless: true }), fetchImpl: async (url) => (url.includes('10.77.0.9') ? refused() : json(STATUS)) });
   assert.strictEqual((await it3.status({ fresh: true })).online, false, 'a host he typed with no key saved stays his: it needs his key (the found one isn\'t swapped in for it)');
 });
+
+// ---------- Dec 24, 2026: she's found whenever she's opened, with the device she's on ----------
+test('Ithil: opened later on his PC, she is found by the next look, with no address or key', async () => {
+  let t = 1e6;
+  let looks = 0;
+  let there = null;
+  const it = ithilLib.createIthil({ settings: () => ({}), secrets: keyStore(null), readFile: noFile, now: () => t, findHost: () => there, look: async () => { looks++; if (t >= 1.2e6) there = { host: '10.77.0.2', port: 47860, device: 'chris-hearth', via: 'hearth', keyless: true }; }, fetchImpl: async () => json(STATUS) });
+  assert.strictEqual((await it.status({ fresh: true })).online, false);
+  assert.strictEqual(looks, 1, 'looked once right away');
+  await it.status({ fresh: true });
+  assert.strictEqual(looks, 1, 'not again right after');
+  // While she stays away it looks less and less often, never more than 5 minutes apart.
+  t = 1.2e6;
+  const st = await it.status({ fresh: true });
+  assert.strictEqual(looks, 2);
+  assert.deepStrictEqual([st.online, st.foundOn], [true, 'chris-hearth']);
+  const away = [];
+  const idle = ithilLib.createIthil({ settings: () => ({}), secrets: keyStore(null), readFile: noFile, now: () => t, look: async () => { away.push(t); } });
+  const t0 = t;
+  for (; t < t0 + 3600000; t += 10000) await idle.status({ fresh: true });
+  assert.ok(away.length <= 16 && away.length >= 11, `${away.length} looks in an hour`);
+  assert.ok(away.slice(1).every((x, i) => x - away[i] <= 310000));
+  // Test connection looks now.
+  const n = away.length;
+  await idle.test();
+  assert.strictEqual(away.length, n + 1);
+});
+
+test('Ithil: Hearth AI is on this PC but not open: the one on his other device is used, and this PC comes first again', async () => {
+  let t = 1e6;
+  let localUp = false;
+  const seen = [];
+  const it = ithilLib.createIthil({ settings: () => ({}), secrets: keyStore(null), now: () => t, readFile: () => JSON.stringify({ host: '127.0.0.1', port: 47860, token: 'this-pc' }),
+    findHost: () => ({ host: '10.77.0.2', port: 47860, device: 'chris-hearth', via: 'hearth', keyless: true }),
+    fetchImpl: async (url, init) => { seen.push([new URL(url).hostname, init.headers.authorization]); return url.includes('127.0.0.1') && !localUp ? refused() : json(STATUS); } });
+  const a = await it.status({ fresh: true });
+  assert.deepStrictEqual([a.online, a.source, a.foundOn], [true, 'network', 'chris-hearth']);
+  assert.deepStrictEqual(seen, [['127.0.0.1', 'Bearer this-pc'], ['10.77.0.2', undefined]], 'this PC\'s key never goes to another device');
+  localUp = true;
+  t += 61000;
+  assert.strictEqual((await it.status({ fresh: true })).source, 'file');
+  // The other one doesn't let this device in: this PC's own state is what's said.
+  const locked = ithilLib.createIthil({ settings: () => ({}), secrets: keyStore(null), readFile: () => JSON.stringify({ port: 47860, token: 't' }), findHost: () => ({ host: '10.77.0.5', port: 47860, device: 'rog-ally', via: 'hearth', keyless: false }), fetchImpl: async () => refused() });
+  const l = await locked.status({ fresh: true });
+  assert.deepStrictEqual([l.online, l.source], [false, 'file']);
+});
+
+test('Ithil: found, then her PC goes off or stops letting this device in: said plainly, never shown as connected', async () => {
+  let mode = 'up';
+  const it = ithilLib.createIthil({ settings: () => ({}), secrets: keyStore(null), readFile: noFile, findHost: () => ({ host: '10.77.0.2', port: 47860, device: 'chris-hearth', via: 'hearth', keyless: true }), fetchImpl: async () => (mode === 'up' ? json(STATUS) : mode === 'shut' ? { ok: false, status: 401, headers: { get: () => null }, text: async () => '{}' } : refused()) });
+  assert.strictEqual((await it.status({ fresh: true })).online, true);
+  mode = 'gone';
+  const g = await it.status({ fresh: true });
+  assert.strictEqual(g.online, false);
+  assert.match(g.message, /isn't running on chris-hearth/);
+  mode = 'shut';
+  const s = await it.status({ fresh: true });
+  assert.strictEqual(s.kind, 'auth');
+  assert.match(s.message, /Let my devices on the Hearth network connect/);
+});
+
+test('Ithil: the team list, the lead and Live say which device she is on, only while she answers', async () => {
+  const m = await import('../src/app/ithil.mjs');
+  const up = { online: true, state: 'awake', available: { ok: true, label: 'awake · calm' } };
+  assert.strictEqual(m.placeOf({ ...up, source: 'network', foundOn: 'chris-hearth' }), 'on chris-hearth');
+  assert.strictEqual(m.placeOf({ ...up, source: 'file' }), 'on this PC');
+  assert.strictEqual(m.placeOf({ online: false, source: 'network', foundOn: 'chris-hearth' }), '');
+  assert.match(m.leadLines({ ...up, foundOn: 'chris-hearth' }).join('\n'), /Ithil now: awake · calm \(on chris-hearth\)\./);
+  assert.strictEqual(m.stationFor({ ...up, foundOn: 'chris-hearth' }, null).place, 'on chris-hearth');
+  const main = fs.readFileSync(path.join(__dirname, '..', 'src', 'main.js'), 'utf8');
+  assert.ok((main.match(/ithilPlace\(/g) || []).length >= 3);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'electron', 'main.cjs'), 'utf8'), /look: \(\) => parityApi\?\.hearth\?\.rescan/);
+});
+
+test('Ithil works with the team over the Hearth network with no key: talk, a task and its result, her picture', async () => {
+  const calls = [];
+  const it = ithilLib.createIthil({ settings: () => ({}), secrets: keyStore(null), readFile: noFile, sleep: async () => {}, findHost: () => ({ host: '10.77.0.2', port: 47860, device: 'chris-hearth', via: 'hearth', keyless: true }),
+    fetchImpl: async (url, init) => { const p = new URL(url).pathname; calls.push([init.method || 'GET', p, init.headers['x-client'], init.headers.authorization]); return p === '/v1/talk' ? json({ reply: 'hi', mood: 'calm' }) : p === '/v1/tasks' ? json({ taskId: 't1', branch: 'mind/x' }) : p === '/v1/tasks/t1' ? json({ title: 'notes', status: 'done', summary: 'written', branch: 'mind/x', steps: 2 }) : json(STATUS); } });
+  assert.strictEqual((await it.talk({ text: 'hello', from: 'Team lead' })).text, 'hi');
+  const r = await it.runTask({ goal: 'Write the notes', from: 'Team lead' });
+  assert.ok(r.ok && /finished "notes"/.test(r.text), r.message);
+  assert.ok(calls.length >= 3 && calls.every(([, , who, key]) => who && key === undefined), 'she needs to know who asks when there is no key');
+  assert.strictEqual((await it.startTask({ goal: 'Merge it into main' })).kind, 'limit', 'her hard limits hold here too');
+});
