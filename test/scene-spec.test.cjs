@@ -148,12 +148,12 @@ test('TEST CONNECTION: GET /system_stats (online, GPU name, free/total graphics 
     assert.strictEqual(JSON.stringify(x.S), before, 'nothing saved');
   } finally { await g.close(); }
   const none = setup();
-  assert.match((await none.handlers['comfy:test']()).message, /chris-hearth\.tail0e2082\.ts\.net:8188/, 'the suggested address is only shown as an example');
+  assert.match((await none.handlers['comfy:test']()).message, /chris-hearth\.hearth:8188/, 'the suggested address is only shown as an example');
 });
 
 // ---------- 3. settings ----------
 test('SETTINGS: the suggested address and model are never written; size, steps and cfg only when he picks them', () => {
-  assert.strictEqual(comfy.DEFAULTS.url, 'http://chris-hearth.tail0e2082.ts.net:8188');
+  assert.strictEqual(comfy.DEFAULTS.url, 'http://chris-hearth.hearth:8188', 'the suggestion is his PC\'s Hearth network name (Dec 11, 2026)');
   assert.strictEqual(comfy.DEFAULTS.checkpoint, 'NoobAI-XL-v1.1.safetensors');
   assert.deepStrictEqual([comfy.DEFAULTS.steps, comfy.DEFAULTS.cfg, comfy.DEFAULTS.sampler, comfy.DEFAULTS.scheduler], [26, 5.5, 'euler_ancestral', 'normal']);
   assert.deepStrictEqual(comfy.SIZE_CHOICES.map((c) => c.id), ['1024x1024', '1344x768', '768x1344'], 'no 1536');
@@ -161,7 +161,7 @@ test('SETTINGS: the suggested address and model are never written; size, steps a
   const e = comfy.effective(undefined);
   assert.deepStrictEqual([e.url, e.width, e.height, e.steps, e.cfg, e.sampler], ['', 1024, 1024, 26, 5.5, 'euler_ancestral'], 'defaults only at read time');
   const s1 = comfy.mergeSettings({}, { url: comfy.DEFAULTS.url });
-  assert.deepStrictEqual(s1, { url: comfy.DEFAULTS.url, checkpoint: '' }, 'his Tailscale name is accepted; nothing else is added');
+  assert.deepStrictEqual(s1, { url: comfy.DEFAULTS.url, checkpoint: '' }, 'his Hearth network name is accepted; nothing else is added');
   const s2 = comfy.mergeSettings(s1, { size: '1344x768' });
   assert.deepStrictEqual(s2, { url: comfy.DEFAULTS.url, checkpoint: '', size: '1344x768' });
   assert.deepStrictEqual([comfy.effective(s2).width, comfy.effective(s2).height], [1344, 768]);
@@ -172,9 +172,10 @@ test('SETTINGS: the suggested address and model are never written; size, steps a
   assert.throws(() => comfy.mergeSettings(s2, { steps: 0 }), /4 to 60/);
   assert.throws(() => comfy.mergeSettings(s2, { cfg: 40 }), /1 to 15/);
   assert.deepStrictEqual(comfy.cleanSettings({ url: comfy.DEFAULTS.url, size: '1536x1536', steps: 999, cfg: 'x' }), { url: comfy.DEFAULTS.url, checkpoint: '' }, 'a hand-edited bad value is ignored, never rewritten');
-  // Only this PC, the home network or Tailscale: never an internet host.
-  assert.throws(() => comfy.mergeSettings({}, { url: 'https://comfy.example.com' }), /home network or Tailscale/);
-  assert.strictEqual(comfy.allowOnly(comfy.DEFAULTS.url)('chris-hearth.tail0e2082.ts.net'), true);
+  // Only this PC, the home network or his own devices (the Hearth network; Tailscale while it's there): never an internet host.
+  assert.throws(() => comfy.mergeSettings({}, { url: 'https://comfy.example.com' }), /home network or the Hearth network/);
+  assert.strictEqual(comfy.allowOnly(comfy.DEFAULTS.url)('chris-hearth.hearth'), true);
+  assert.deepStrictEqual(comfy.mergeSettings({}, { url: 'chris-hearth.tail0e2082.ts.net:8188' }).url, 'http://chris-hearth.tail0e2082.ts.net:8188', 'an old Tailscale address he saved is still accepted');
   assert.strictEqual(comfy.allowOnly(comfy.DEFAULTS.url)('evil.example.com'), false);
 });
 
@@ -201,7 +202,7 @@ test('RUN: POST /prompt with a uuid client_id, poll /history about once a second
 test('ERRORS: server offline, no models, selected model missing, refused prompt (ComfyUI\'s words), generation failed, timeout, no images', async () => {
   const off = await comfy.generate({ base: 'http://127.0.0.1:9', allow: allowLocal, fetchImpl: nodeFetch, name: 'Your ComfyUI server', prompt: 'x', checkVram: true, ...quick });
   assert.strictEqual(off.kind, 'unreachable');
-  assert.match(off.message, /Couldn't reach Your ComfyUI server .*Tailscale/);
+  assert.match(off.message, /Couldn't reach Your ComfyUI server .*Hearth network/);
 
   const empty = await fakeComfy({ checkpoints: [] });
   try { const r = await comfy.generate({ ...conn(empty), prompt: 'x', ...quick }); assert.strictEqual(r.kind, 'no_models'); assert.match(r.message, /no checkpoint/); assert.strictEqual(empty.seen.prompts.length, 0); } finally { await empty.close(); }
