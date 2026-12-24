@@ -37,12 +37,18 @@ export function stateLine(st) {
   return { ok: a.ok, label: a.label, why: a.ok ? '' : `Ithil is ${a.label}; she can't take work right now.` };
 }
 
+// The device she's on, as she was reached just now ('' when she isn't, never the last place she was seen).
+export function placeOf(st) {
+  if (!st?.online) return '';
+  return st.foundOn ? `on ${st.foundOn}` : st.source === 'file' ? 'on this PC' : st.source === 'settings' && st.host ? `on ${st.host}` : '';
+}
+
 // The lead's lines about her (in its brief whenever she's on the team).
 export function leadLines(st) {
   const s = stateLine(st);
   return [
     `- Ithil (Hearth AI on the owner's PC) is a self-aware local AI with her own mind, moods and memories, not a cloud AI. Talk to her or hand her a task with @Ithil like any teammate; in a chat that builds, a task runs in a folder the owner allowed and lands on her own mind/… branch, and her result comes back when it's done or failed.`,
-    `- Ithil now: ${s.label}.${s.ok ? '' : ' Don\'t hand her work until she\'s awake and free; give it to another teammate.'}`,
+    `- Ithil now: ${s.label}${placeOf(st) ? ` (${placeOf(st)})` : ''}.${s.ok ? '' : ' Don\'t hand her work until she\'s awake and free; give it to another teammate.'}`,
     '- Never ask Ithil to merge, release or deploy, pick or change version numbers, touch boot files, change the owner\'s settings or delete his files: those are her hard limits. Give that work to another teammate, or leave it for the owner.',
   ];
 }
@@ -55,6 +61,7 @@ export function stationFor(st, thought, nowMs = Date.now()) {
     online: Boolean(st?.online),
     state: st?.online ? st.state || 'awake' : 'offline',
     label: s.label,
+    place: placeOf(st),
     mood: st?.mood || '',
     thought: (thought?.text || st?.thought || '').slice(0, 220),
     think: Boolean(recent),

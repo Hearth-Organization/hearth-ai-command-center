@@ -2,6 +2,14 @@
 // Hearth AI serves a small HTTP API on his PC (http://127.0.0.1:47860/v1). On that PC the address and key come from
 // ~/HearthAI/connect.json; on his other devices he types the host and key in Settings › Accounts (the key is kept
 // encrypted, never in settings). Every request but /v1/hello sends the key and who is asking (X-Client).
+// Dec 11, 2026 (the owner: "Ithil ai command center ect, all need to just auto connect"): with no host typed and no
+// connect.json on this PC, she is found by herself on his devices over the Hearth network (findHost, from the scan in
+// hearth-network.cjs); a host he typed that doesn't answer (an old Tailscale address) falls back to the one found,
+// for this run only. His typed host is never changed or cleared. When her hello says keyless: true (Hearth AI lets in
+// the devices Hearth Link lists as his), she is called without a key; a key he saved is still sent.
+// Dec 24, 2026 (the owner: "yes every app can reach her thru the hearth network"): when she isn't answering, his devices are
+// looked at again by themselves (look: soon at first, then every 5 minutes at most), and a PC that has Hearth AI too but
+// not open uses the one running on his other device, as long as that lets this one in.
 // When Hearth AI isn't running she is simply offline: nothing here ever fails the rest of the team.
 // Her hard limits are enforced inside Hearth AI; tasks that would cross them are also refused here, before she sees them.
 const fs = require('node:fs');
@@ -14,6 +22,7 @@ const HOST_RE = /^(?:\[[0-9a-fA-F:.]{2,45}\]|[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[
 const STATES = ['awake', 'sleeping', 'resting', 'paused'];
 const EXPRESSIONS = ['calm', 'curious', 'happy', 'focused', 'frustrated', 'sleepy', 'thinking'];
 const T = { hello: 3000, status: 5000, talk: 150000, task: 15000, avatar: 8000 };
+const LOOK = { first: 30000, most: 5 * 60000, moved: 60000 };
 const MAX_JSON = 512 * 1024;
 const MAX_PNG = 6 * 1024 * 1024;
 
@@ -84,40 +93,78 @@ function availability(st) {
   return { ok: true, label: st.mood ? `awake · ${st.mood}` : 'awake' };
 }
 
-function createIthil({ settings = () => ({}), secrets = null, fetchImpl = (...a) => fetch(...a), home = os.homedir(), readFile = (f) => fs.readFileSync(f, 'utf8'), send = () => {}, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now() } = {}) {
+function createIthil({ settings = () => ({}), secrets = null, fetchImpl = (...a) => fetch(...a), home = os.homedir(), readFile = (f) => fs.readFileSync(f, 'utf8'), send = () => {}, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), findHost = () => null, look = null } = {}) {
   const connectFile = () => path.join(home, 'HearthAI', 'connect.json');
   // Where she is: his own host and key (other devices), else connect.json on this PC.
+  // Found on the Hearth network: { host, port, device, via } or null (never saved).
+  const found = () => { try { const f = findHost(); return f && typeof f.host === 'string' && HOST_RE.test(f.host) && Number.isInteger(f.port) ? f : null; } catch { return null; } };
+  // His typed host didn't answer and she was found elsewhere: used until that stops answering too (memory only).
+  let switched = null;
   function conn() {
     const s = cleanSettings(settings());
-    if (s.host) return { host: s.host, port: s.port, token: (secrets?.get?.(KEY)) || '', source: 'settings' };
+    const token = (secrets?.get?.(KEY)) || '';
+    if (s.host) {
+      if (switched && switched.from === `${s.host}:${s.port}`) return { ...switched.c, token };
+      return { host: s.host, port: s.port, token, source: 'settings' };
+    }
     try {
       const j = JSON.parse(readFile(connectFile()));
+      // This PC's own comes first again after a minute (it may have been opened since).
+      if (switched && switched.from === 'this PC' && now() < switched.until) return { ...switched.c, token };
       const host = typeof j.host === 'string' && HOST_RE.test(j.host) ? j.host : '127.0.0.1';
       const port = Number.isInteger(j.port) && j.port > 0 && j.port < 65536 ? j.port : PORT;
       return { host, port, token: typeof j.token === 'string' ? j.token.slice(0, 500) : '', source: 'file', name: str(j.name, 60) || 'Ithil' };
-    } catch { return { host: '127.0.0.1', port: PORT, token: '', source: 'none' }; }
+    } catch {
+      const f = found();
+      if (f) return { host: f.host, port: f.port, token, source: 'network', device: str(f.device, 63), via: f.via === 'tailscale' ? 'tailscale' : 'hearth', keyless: f.keyless === true };
+      return { host: '127.0.0.1', port: PORT, token: '', source: 'none' };
+    }
   }
   const base = (c) => `http://${c.host}:${c.port}/v1`;
+  // For the window: where she is reached now (source), and the device she was found on over the Hearth network.
+  const where = () => { const c = conn(); return c.source === 'network' ? { source: 'network', foundOn: c.device || c.host, via: c.via, keyless: c.keyless === true, ...(c.typed ? { typedHost: c.typed } : {}) } : { source: c.source, ...(c.source === 'settings' ? { host: c.host } : {}) }; };
   const client = (from) => String(from || 'AI Command Center').replace(/[^\w .'()-]/g, '').slice(0, 60) || 'AI Command Center';
 
   // One request. Kinds: offline (no answer), auth (401), off (403), busy (409), error.
-  async function req(p, { method = 'GET', body, timeoutMs = T.status, signal, auth = true, from, raw = false, retried = false } = {}) {
+  async function req(p, { method = 'GET', body, timeoutMs = T.status, signal, auth = true, from, raw = false, retried = false, moved = false } = {}) {
     const c = conn();
-    if (auth && !c.token) return fail(c.source === 'settings' ? 'Paste Ithil\'s key in Settings › Accounts › Ithil (Hearth AI).' : 'Hearth AI\'s connect.json wasn\'t found on this PC. Start Hearth AI, or type its host and key in Settings › Accounts › Ithil (Hearth AI).', c.source === 'none' ? 'offline' : 'auth');
+    if (auth && !c.token && !c.keyless) {
+      if (c.source === 'network') return fail(`Found Ithil on ${c.device || c.host} over the Hearth network. It doesn't let this device in without a key: turn on "Let my devices on the Hearth network connect" in Hearth AI › Settings › AI Command Center there, or paste her key here in Settings › Ithil.`, 'auth');
+      return fail(c.source === 'settings' ? 'Paste Ithil\'s key in Settings › Accounts › Ithil (Hearth AI).' : 'Hearth AI isn\'t on this PC and wasn\'t found on your other devices over the Hearth network. Open Hearth AI on your PC and she is found by herself.', c.source === 'none' ? 'offline' : 'auth');
+    }
     const sig = signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs);
     let res;
     try {
       res = await fetchImpl(`${base(c)}${p}`, {
         method, redirect: 'error', signal: sig,
-        headers: { accept: raw ? 'image/png' : 'application/json', 'x-client': client(from), ...(auth ? { authorization: `Bearer ${c.token}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}) },
+        headers: { accept: raw ? 'image/png' : 'application/json', 'x-client': client(from), ...(auth && c.token ? { authorization: `Bearer ${c.token}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}) },
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
     } catch (e) {
       if (signal?.aborted) return fail('Stopped.', 'cancelled');
+      // His typed host doesn't answer: try where she was found on the Hearth network (once; his setting stays).
+      if (!moved && c.source === 'settings') {
+        const f = found();
+        if (f && (f.host !== c.host || f.port !== c.port)) {
+          switched = { from: `${c.host}:${c.port}`, c: { host: f.host, port: f.port, source: 'network', device: str(f.device, 63), via: f.via === 'tailscale' ? 'tailscale' : 'hearth', keyless: f.keyless === true, typed: `${c.host}:${c.port}` } };
+          return req(p, { method, body, timeoutMs, signal, auth, from, raw, retried, moved: true });
+        }
+      }
+      // Hearth AI is on this PC but not open: the one running on his other device, when it lets this one in.
+      if (!moved && c.source === 'file') {
+        const f = found();
+        if (f && (f.keyless || secrets?.get?.(KEY))) {
+          switched = { from: 'this PC', until: now() + LOOK.moved, c: { host: f.host, port: f.port, source: 'network', device: str(f.device, 63), via: f.via === 'tailscale' ? 'tailscale' : 'hearth', keyless: f.keyless === true } };
+          return req(p, { method, body, timeoutMs, signal, auth, from, raw, retried, moved: true });
+        }
+      }
+      if (switched && c.source === 'network') switched = null;
+      if (c.source === 'network' && e?.name !== 'TimeoutError') return fail(`Hearth AI isn't running on ${c.device || c.host}, or ${c.device || c.host} is off.`, 'offline');
       return fail(e?.name === 'TimeoutError' ? 'Ithil didn\'t answer in time.' : 'Hearth AI isn\'t running (nothing answers on its port).', e?.name === 'TimeoutError' ? 'timeout' : 'offline');
     }
     // A key that changed: connect.json is read again, once.
-    if (res.status === 401 && c.source === 'file' && !retried) return req(p, { method, body, timeoutMs, signal, auth, from, raw, retried: true });
+    if (res.status === 401 && c.source === 'file' && !retried) return req(p, { method, body, timeoutMs, signal, auth, from, raw, retried: true, moved });
+    if (res.status === 401 && c.source === 'network' && !c.token) return fail(`Hearth AI on ${c.device || c.host} doesn't let this device in. Turn on "Let my devices on the Hearth network connect" there, in Settings › AI Command Center.`, 'auth');
     if (res.status === 401) return fail('Hearth AI didn\'t accept the key. On the PC it\'s read from connect.json again; on another device paste the new key in Settings › Accounts.', 'auth');
     if (res.status === 403) return fail('Command Center connections are turned off in Hearth AI.', 'off');
     if (res.status === 409) return fail('Ithil is already working on something.', 'busy');
@@ -142,13 +189,25 @@ function createIthil({ settings = () => ({}), secrets = null, fetchImpl = (...a)
     if (r.json.app !== 'hearth-ai') return fail('Something else answers on that port, not Hearth AI.', 'offline');
     return { ok: true, name: str(r.json.name, 60) || 'Ithil', version: str(r.json.version, 40) };
   }
+  // She isn't answering: look at his devices again. Not more often than lookWait, which grows while she stays away.
+  let lookAt = -Infinity;
+  let lookWait = LOOK.first;
+  async function lookAgain(force) {
+    if (!look || (!force && now() - lookAt < lookWait)) return false;
+    lookWait = lookAt === -Infinity ? LOOK.first : Math.min(LOOK.most, lookWait * 2);
+    lookAt = now();
+    try { await look(); } catch { return false; }
+    return true;
+  }
   let cache = null;
-  async function status({ fresh = false } = {}) {
+  async function status({ fresh = false, search = false } = {}) {
     if (!fresh && cache && now() - cache.at < 3000) return cache.st;
-    const r = await req('/status');
+    let r = await req('/status');
+    if (!r.ok && ['offline', 'timeout', 'auth'].includes(r.kind) && await lookAgain(search)) r = await req('/status');
+    if (r.ok) lookWait = LOOK.first;
     const st = r.ok ? { online: true, ...normStatus(r.json), at: now() } : { online: false, kind: r.kind, message: r.message, at: now() };
     st.available = availability(st);
-    st.source = conn().source;
+    Object.assign(st, where());
     cache = { at: now(), st };
     return st;
   }
@@ -248,7 +307,7 @@ function createIthil({ settings = () => ({}), secrets = null, fetchImpl = (...a)
     if (type === 'status') {
       const st = { online: true, ...normStatus(j), at: now() };
       st.available = availability(st);
-      st.source = conn().source;
+      Object.assign(st, where());
       cache = { at: now(), st };
       send('ithil:event', { type: 'status', status: st });
     } else if (type === 'thought') send('ithil:event', { type: 'thought', at: str(String(j?.at ?? ''), 40), text: str(j?.text, 600) });
@@ -259,8 +318,8 @@ function createIthil({ settings = () => ({}), secrets = null, fetchImpl = (...a)
       const c = conn();
       ctl = new AbortController();
       try {
-        if (!c.token) throw new Error('no key');
-        const res = await fetchImpl(`${base(c)}/events`, { redirect: 'error', signal: ctl.signal, headers: { accept: 'text/event-stream', authorization: `Bearer ${c.token}`, 'x-client': 'AI Command Center' } });
+        if (!c.token && !c.keyless) throw new Error('no key');
+        const res = await fetchImpl(`${base(c)}/events`, { redirect: 'error', signal: ctl.signal, headers: { accept: 'text/event-stream', ...(c.token ? { authorization: `Bearer ${c.token}` } : {}), 'x-client': 'AI Command Center' } });
         if (!res.ok || !res.body) throw new Error(`status ${res.status}`);
         wait = 2000;
         let buf = '';
@@ -297,11 +356,12 @@ function createIthil({ settings = () => ({}), secrets = null, fetchImpl = (...a)
     return { ok: true };
   }
   async function test() {
+    // Status first: when she isn't where she was, it looks for her on his devices now.
+    const st = await status({ fresh: true, search: true });
+    if (!st.online) return { ...fail(st.message, st.kind), status: st };
     const h = await hello();
     if (!h.ok) return h;
-    const st = await status({ fresh: true });
-    if (!st.online) return fail(st.message, st.kind);
-    return { ok: true, message: `Connected to ${h.name}${h.version ? ` (Hearth AI ${h.version})` : ''}: ${st.available.label}.`, status: st };
+    return { ok: true, message: `Connected to ${h.name}${h.version ? ` (Hearth AI ${h.version})` : ''}${st.foundOn ? ` on ${st.foundOn}` : ''}: ${st.available.label}.`, status: st };
   }
   return { conn, hello, status, talk, startTask, getTask, runTask, avatar, watch, setKey, test, hasKey: () => Boolean(secrets?.has?.(KEY)), _parseSse: parseSse };
 }

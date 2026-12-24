@@ -24,7 +24,7 @@ const NETWORK = ['unreachable', 'timeout', 'redirect', 'blocked', 'auth', 'cance
 // The owner's tested defaults (his RTX 5070, ComfyUI 0.44, November 2026): 1024×1024 in about 8 s,
 // 1344×768 in about 13 s, both good; 1536×1536 fell apart, so it isn't offered. These are only
 // suggestions and read-time defaults: nothing here is ever written into his settings.
-const DEFAULTS = Object.freeze({ url: 'http://chris-hearth.tail0e2082.ts.net:8188', checkpoint: 'NoobAI-XL-v1.1.safetensors', width: 1024, height: 1024, steps: 26, cfg: 5.5, sampler: 'euler_ancestral', scheduler: 'normal' });
+const DEFAULTS = Object.freeze({ url: 'http://chris-hearth.hearth:8188', checkpoint: 'NoobAI-XL-v1.1.safetensors', width: 1024, height: 1024, steps: 26, cfg: 5.5, sampler: 'euler_ancestral', scheduler: 'normal' });
 const SIZE_CHOICES = Object.freeze([
   { id: '1024x1024', width: 1024, height: 1024, label: '1024 × 1024 (square, about 8 s)' },
   { id: '1344x768', width: 1344, height: 768, label: '1344 × 768 (wide, about 13 s)' },
@@ -354,8 +354,8 @@ async function runWorkflow({ base, allow, headers = {}, graph, kinds = ['image']
 // Saved: { url: '' (none), checkpoint: '' (none picked) } plus, only once he picks them,
 // size ('1024x1024' | '1344x768' | '768x1344'), steps and cfg. Nothing is filled in here: the
 // defaults (DEFAULTS) are applied only when a picture is made (effective()), never written.
-// Only addresses on this PC, the home network or Tailscale are accepted: scene prompts never
-// go to an internet host.
+// Only addresses on this PC, the home network or his own devices (the Hearth network; Tailscale while a PC still has
+// it) are accepted: scene prompts never go to an internet host.
 function cleanSettings(v) {
   const s = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   const url = typeof s.url === 'string' ? hnet.cleanBase(s.url) : null;
@@ -374,7 +374,7 @@ function mergeSettings(cur, patch) {
     else {
       const u = hnet.cleanBase(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `http://${raw}`);
       if (!u) throw new Error(`Type the ComfyUI address, like ${DEFAULTS.url}`);
-      if (!hnet.isPrivateHost(hnet.hostOf(u))) throw new Error(`The ComfyUI server must be on this PC, your home network or Tailscale (like ${DEFAULTS.url}), so scene prompts never go to an internet host.`);
+      if (!hnet.isPrivateHost(hnet.hostOf(u))) throw new Error(`The ComfyUI server must be on this PC, your home network or the Hearth network (like ${DEFAULTS.url}), so scene prompts never go to an internet host.`);
       if (u !== next.url) next.checkpoint = '';
       next.url = u;
     }
@@ -404,4 +404,42 @@ function effective(saved) {
 // Only the configured server's own host may be reached.
 const allowOnly = (base) => { const h = hnet.hostOf(base); return (host) => Boolean(h) && host === h && hnet.isPrivateHost(host); };
 
-module.exports = { buildEditWorkflow, objectOptions, uploadImage, runWorkflow, outputFiles, MAX_VIDEO, cleanSettings, mergeSettings, effective, allowOnly, listCheckpoints, checkpointNames, systemStats, testConnection, pickCheckpoint, buildWorkflow, generate, cancelJob, promptErrorText, runErrorText, DEFAULTS, SIZE_CHOICES, SIZES, MAX_IMAGE, MAX_JSON, CKPT_RE, LOW_VRAM };
+// Dec 11, 2026 (the owner: "all need to just auto connect"): which ComfyUI to use. His saved address always comes
+// first; with none saved, the ComfyUI found by itself on his devices over the Hearth network (findComfy, from the scan in
+// hearth-network.cjs); a saved address that doesn't answer (like an old Tailscale name) falls back to the one found,
+// with a note. Nothing found is ever saved: his address stays exactly as he typed it.
+// target(): { base, allow, fetchImpl, name, found?: { device, via }, note? } or null. now(): the same without asking.
+function createPicker({ readSettings, findComfy = () => null, fetchImpl = (...a) => fetch(...a), now = () => Date.now(), recheckMs = 60000 } = {}) {
+  const saved = () => cleanSettings(readSettings()?.comfy).url;
+  const found = () => {
+    try {
+      const f = findComfy();
+      const u = f && hnet.cleanBase(f.url);
+      return u && hnet.isOwnDevice(hnet.hostOf(u)) ? { url: u, device: String(f.device || hnet.hostOf(u)).slice(0, 63), via: f.via === 'tailscale' ? 'tailscale' : 'hearth' } : null;
+    } catch { return null; }
+  };
+  const mine = (url) => ({ base: url, allow: allowOnly(url), fetchImpl, name: 'Your ComfyUI server' });
+  const theirs = (f, note) => ({ base: f.url, allow: allowOnly(f.url), fetchImpl, name: `ComfyUI on ${f.device}`, found: { device: f.device, via: f.via }, ...(note ? { note } : {}) });
+  let check = null; // { url, at, answers }
+  function nowTarget() {
+    const u = saved();
+    const f = found();
+    if (u) return check && check.url === u && !check.answers && f && f.url !== u ? theirs(f, movedNote(u, f)) : mine(u);
+    return f ? theirs(f) : null;
+  }
+  const movedNote = (u, f) => `Your ComfyUI address (${hnet.hostOf(u)}) didn't answer, so ComfyUI on ${f.device}, found on the Hearth network, is used. Your address is kept.`;
+  async function target() {
+    const u = saved();
+    const f = found();
+    if (!u) return f ? theirs(f) : null;
+    if (!f || f.url === u) return mine(u);
+    if (!check || check.url !== u || now() - check.at > recheckMs) {
+      const r = await hnet.fetchJson(`${u}/system_stats`, { allow: allowOnly(u), fetchImpl, name: 'Your ComfyUI server', timeoutMs: 3000, max: 256 * 1024 });
+      check = { url: u, at: now(), answers: r.ok || !['unreachable', 'timeout'].includes(r.kind) };
+    }
+    return check.answers ? mine(u) : theirs(f, movedNote(u, f));
+  }
+  return { target, now: nowTarget, found };
+}
+
+module.exports = { createPicker, buildEditWorkflow, objectOptions, uploadImage, runWorkflow, outputFiles, MAX_VIDEO, cleanSettings, mergeSettings, effective, allowOnly, listCheckpoints, checkpointNames, systemStats, testConnection, pickCheckpoint, buildWorkflow, generate, cancelJob, promptErrorText, runErrorText, DEFAULTS, SIZE_CHOICES, SIZES, MAX_IMAGE, MAX_JSON, CKPT_RE, LOW_VRAM };
